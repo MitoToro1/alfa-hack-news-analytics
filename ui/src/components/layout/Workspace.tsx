@@ -5,14 +5,15 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { InsightPanel } from "@/components/insight/InsightPanel";
 import { Header } from "@/components/layout/Header";
 import { NewsFeed } from "@/components/news/NewsFeed";
-import { getChat, getInsight, getInsights } from "@/lib/api";
+import { getInsight, getInsights } from "@/lib/api";
+import { useAgentChat } from "@/lib/use-agent-chat";
 import { useAsyncData } from "@/lib/use-async-data";
 
 const CHAT_PANEL_ID = "agent-chat-panel";
 
 export function Workspace({ clientId }: { clientId: string }) {
   const feed = useAsyncData(useCallback(() => getInsights(clientId), [clientId]));
-  const chat = useAsyncData(getChat);
+  const agentChat = useAgentChat();
 
   // Чат по умолчанию свёрнут.
   const [chatOpen, setChatOpen] = useState(false);
@@ -50,9 +51,10 @@ export function Workspace({ clientId }: { clientId: string }) {
         {chatOpen ? (
           <ChatPanel
             id={CHAT_PANEL_ID}
-            messages={chat.status === "ok" ? chat.data.messages : []}
-            steps={chat.status === "ok" ? chat.data.steps : []}
+            turns={agentChat.turns}
+            busy={agentChat.busy}
             sources={detailData?.insight.sources ?? []}
+            onAsk={agentChat.ask}
             onClose={() => setChatOpen(false)}
           />
         ) : null}

@@ -2,6 +2,28 @@ export type ClaimType = "fact" | "bank_analytics" | "ai_inference";
 export type SourceType = "news" | "bank_analytics" | "client_data";
 export type InsightStatus = "ok" | "partial" | "error";
 
+// --- Trace работы агента (шаги для анимации в чате) ---
+export type AgentState =
+  | "load_news"
+  | "plan"
+  | "fetch_profile"
+  | "fetch_analytics"
+  | "rank"
+  | "interpret"
+  | "critic"
+  | "done"
+  | "failed";
+
+export interface TraceStep {
+  state: AgentState;
+  started_at: string;                    // ISO
+  duration_ms: number;
+  summary: string;                       // что сделал агент на этом шаге
+  result_status: string;
+  tools_called: string[];
+  llm_usage: Record<string, unknown>;
+}
+
 export interface Source {
   id: string;               // "src_1"
   type: SourceType;
