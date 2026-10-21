@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { HomeScreen } from "@/components/home/HomeScreen";
 import { InsightPanel } from "@/components/insight/InsightPanel";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { NewsFeed } from "@/components/news/NewsFeed";
@@ -22,20 +23,27 @@ export function Workspace({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Открытый инсайт живёт в адресе: ?news=<id>. Прямая ссылка и «Назад» браузера
-  // работают сами, остальные параметры (например ?mock=) сохраняем.
+  // Экран живёт в адресе: / — главная, /?view=feed — лента, /?news=<id> — инсайт.
+  // Прямая ссылка и «Назад» браузера работают сами, остальные параметры
+  // (например ?mock=) сохраняем.
   const pickedId = searchParams.get("news") || undefined;
+  const screen = pickedId ? "insight" : searchParams.get("view") === "feed" ? "feed" : "home";
 
-  const openNews = useCallback(
-    (id: string | undefined) => {
+  const navigate = useCallback(
+    (target: { news?: string; feed?: boolean }) => {
       const params = new URLSearchParams(searchParams.toString());
-      if (id) params.set("news", id);
-      else params.delete("news");
+      params.delete("news");
+      params.delete("view");
+      if (target.news) params.set("news", target.news);
+      else if (target.feed) params.set("view", "feed");
       const query = params.toString();
       router.push(query ? `?${query}` : "/", { scroll: false });
     },
     [router, searchParams],
   );
+  const openHome = useCallback(() => navigate({}), [navigate]);
+  const openFeed = useCallback(() => navigate({ feed: true }), [navigate]);
+  const openNews = useCallback((id: string) => navigate({ news: id }), [navigate]);
 
   const feed = useAsyncData(
     useCallback(() => getInsights(clientId, mockMode), [clientId, mockMode]),
@@ -74,24 +82,34 @@ export function Workspace({
         chatOpen={chatOpen}
         chatPanelId={CHAT_PANEL_ID}
         onToggleChat={() => setChatOpen((open) => !open)}
-        onOpenFeed={() => openNews(undefined)}
+        active={screen === "home" ? "home" : "insights"}
+        onOpenHome={openHome}
+        onOpenFeed={openFeed}
       />
       <main className="relative flex min-h-0 min-w-0 flex-1 gap-5">
         {/* key: при смене экрана прокрутка начинается сверху */}
-        <div key={pickedId ?? "feed"} className="@container min-h-0 min-w-0 flex-1 overflow-y-auto">
-          {pickedId ? (
+        <div key={pickedId ?? screen} className="@container min-h-0 min-w-0 flex-1 overflow-y-auto">
+          {screen === "insight" ? (
             <InsightPanel
               selected={selected}
               companyName={companyName}
               state={detailState}
               onRetry={detail.retry}
-              onBack={() => openNews(undefined)}
+              onBack={openFeed}
             />
-          ) : (
+          ) : screen === "feed" ? (
             <NewsFeed
               state={feed.state}
               companyName={companyName}
               onSelect={openNews}
+              onRetry={feed.retry}
+            />
+          ) : (
+            <HomeScreen
+              state={feed.state}
+              companyName={companyName}
+              onOpenFeed={openFeed}
+              onOpenInsight={openNews}
               onRetry={feed.retry}
             />
           )}

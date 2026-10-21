@@ -5,15 +5,24 @@ interface SidebarProps {
   chatOpen: boolean;
   chatPanelId: string;
   onToggleChat: () => void;
-  /** Клик по активному пункту «Инсайты недели» возвращает в ленту. */
+  /** Какой раздел сейчас открыт: главная или «Инсайты недели» (лента и инсайт). */
+  active: "home" | "insights";
+  onOpenHome: () => void;
   onOpenFeed: () => void;
 }
 
 const NAV_ITEM =
   "shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-foreground";
+const NAV_ACTIVE = "bg-alfa-red-soft text-alfa-red";
 
-// Пока работает только «Инсайты недели», остальные пункты некликабельные.
-const DISABLED_ITEMS = ["Главная", "Платежи", "Кредиты и гарантии"];
+// Пока работают только «Главная» и «Инсайты недели», остальные пункты некликабельные.
+function DisabledItem({ label }: { label: string }) {
+  return (
+    <button type="button" disabled className={cn(NAV_ITEM, "cursor-default")}>
+      {label}
+    </button>
+  );
+}
 
 function AgentButton({
   chatOpen,
@@ -38,7 +47,14 @@ function AgentButton({
 }
 
 /** Белое боковое меню. На узком экране превращается в верхнюю полосу. */
-export function Sidebar({ chatOpen, chatPanelId, onToggleChat, onOpenFeed }: SidebarProps) {
+export function Sidebar({
+  chatOpen,
+  chatPanelId,
+  onToggleChat,
+  active,
+  onOpenHome,
+  onOpenFeed,
+}: SidebarProps) {
   const agent = { chatOpen, chatPanelId, onToggleChat };
   return (
     <aside className="flex shrink-0 flex-col gap-2 rounded-panel bg-card p-3 md:w-60 md:gap-6 md:px-5 md:py-6">
@@ -51,22 +67,25 @@ export function Sidebar({ chatOpen, chatPanelId, onToggleChat, onOpenFeed }: Sid
         aria-label="Разделы"
         className="-mx-1 flex flex-wrap gap-1 px-1 md:mx-0 md:flex-col md:flex-nowrap md:px-0"
       >
-        {DISABLED_ITEMS.map((label) => (
-          <button key={label} type="button" disabled className={cn(NAV_ITEM, "cursor-default")}>
-            {label}
-          </button>
-        ))}
         <button
           type="button"
-          aria-current="page"
+          aria-current={active === "home" ? "page" : undefined}
+          onClick={onOpenHome}
+          className={cn(NAV_ITEM, active === "home" && NAV_ACTIVE)}
+        >
+          Главная
+        </button>
+        <DisabledItem label="Платежи" />
+        <DisabledItem label="Кредиты и гарантии" />
+        <button
+          type="button"
+          aria-current={active === "insights" ? "page" : undefined}
           onClick={onOpenFeed}
-          className={cn(NAV_ITEM, "bg-alfa-red-soft text-alfa-red")}
+          className={cn(NAV_ITEM, active === "insights" && NAV_ACTIVE)}
         >
           Инсайты недели
         </button>
-        <button type="button" disabled className={cn(NAV_ITEM, "cursor-default")}>
-          Что мы о вас знаем
-        </button>
+        <DisabledItem label="Что мы о вас знаем" />
       </nav>
 
       <AgentButton {...agent} className="mt-auto hidden md:inline-flex" />
