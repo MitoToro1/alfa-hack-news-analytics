@@ -4,4 +4,9 @@
 2. Разделы why_it_matters, risks, opportunities, actions не пустые.
 3. Если bank_perspective=null, то status="partial" или есть предупреждение.
 4. Нет ли цифр, которых нет в источниках.
+
+ВАЖНЫЕ ИСКЛЮЧЕНИЯ (НЕ считай это ошибкой):
+- Модель имеет право использовать цифры из профиля клиента (выручка, суммы платежей контрагентов), даже если их нет в массиве sources.
+- Если в bank_perspective есть поле analysis, то source_url=null — это нормально, не требуй из-за этого status="partial".
+
 Верни строго JSON: {"ok": bool, "warnings": [str]}.

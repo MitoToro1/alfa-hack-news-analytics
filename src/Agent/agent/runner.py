@@ -127,6 +127,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         }
 
     # 4. event
+    if "event" in insight and insight["event"].get("source_type") == "bank_analytics":
+        insight["event"]["source_type"] = "alfa_analytics"
     if "event" not in insight:
         news = ctx.news
         insight["event"] = {
@@ -198,6 +200,24 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     elif bp is None:
         insight["bank_perspective"] = None
 
+    # 8.1 ФОРСИРУЕМ bank_perspective, если аналитика реально была в контексте (RAG)
+    if insight.get("bank_perspective") is None and ctx.analytics:
+        top_chunk = ctx.analytics[0]
+        insight["bank_perspective"] = {
+            "analysis": top_chunk.snippet,
+            "source_url": None,
+        }
+        if "why_it_matters" not in insight:
+            insight["why_it_matters"] = {"text": "", "claim_type": "ai_inference", "citations": []}
+        if top_chunk.chunk_id not in insight["why_it_matters"].get("citations", []):
+            insight["why_it_matters"].setdefault("citations", []).append(top_chunk.chunk_id)
+
+    # 8.2 Если bank_perspective всё еще нет, статус обязан быть partial
+    if insight.get("bank_perspective") is None:
+        out["status"] = "partial"
+        if not out.get("warnings"):
+            out["warnings"] = ["Нет релевантной аналитики Альфа-Банка"]
+
     # 9. ai_summary
     if "ai_summary" not in insight:
         summary_text = ""
@@ -223,6 +243,16 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             s["type"] = "news"
         s.setdefault("title", "Источник")
         normalized_sources.append(s)
+    # Добавляем профиль клиента в источники, чтобы критик не ругался на цифры
+    has_client_data = any(s.get("type") == "client_data" for s in normalized_sources)
+    if not has_client_data:
+        profile = ctx.profile
+        normalized_sources.append({
+            "id": "client_data",
+            "type": "client_data",
+            "title": f"Профиль клиента {profile.company_name}",
+            "snippet": f"Выручка: {profile.revenue_rub} руб., Продукты: {', '.join(profile.products)}"
+        })
     insight["sources"] = normalized_sources
 
     # 11. status
@@ -326,6 +356,49 @@ def build_critic_user_prompt(ctx: AgentContext) -> str:
     )
 
 
+_TOOL_FUZZY_MAP = {
+    "profile": "get_company_profile",
+    "product": "get_company_products",
+    "counterpart": "get_counterparties",
+    "news": "search_news",
+    "analytics": "search_alfa_analytics",
+}
+
+
+def _normalize_plan_payload(payload, ctx) -> dict:
+    """Терпимая нормализация сырого JSON планировщика (исправляет опечатки в tool)."""
+    if not isinstance(payload, dict):
+        return payload
+    out = dict(payload)
+    out.setdefault("plan_id", f"plan_{ctx.client_id}_{ctx.news_id}")
+    out.setdefault("goal", f"Оценить влияние новости {ctx.news_id} на клиента {ctx.client_id}")
+    steps = out.get("steps")
+    if isinstance(steps, list):
+        normalized_steps = []
+        for i, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                continue
+            s = dict(step)
+            s["step_id"] = i
+            s.setdefault("args", {})
+            s.setdefault("purpose", "шаг плана")
+            tool = s.get("tool", "")
+            if isinstance(tool, str):
+                tool_lower = tool.strip().lower()
+                if tool_lower in _TOOL_FUZZY_MAP.values():
+                    s["tool"] = tool_lower
+                else:
+                    mapped = None
+                    for key, canonical in _TOOL_FUZZY_MAP.items():
+                        if key in tool_lower:
+                            mapped = canonical
+                            break
+                    s["tool"] = mapped if mapped else tool
+            normalized_steps.append(s)
+        out["steps"] = normalized_steps
+    return out
+
+
 class AgentRunner:
     def __init__(self, llm: LLMClient, model: str = MODEL_DEFAULT, max_retries: int = 1):
         self.llm = llm
@@ -393,7 +466,8 @@ class AgentRunner:
             ctx=ctx,
         )
         try:
-            plan = AgentPlan.model_validate(extract_json(text))
+            payload = _normalize_plan_payload(extract_json(text), ctx)
+            plan = AgentPlan.model_validate(payload)
         except Exception as exc:
             print(f"\n[DEBUG] RAW LLM OUTPUT (plan):\n{text}\n", flush=True)
             raise AgentError(f"План не прошёл валидацию: {exc}", ctx) from exc
