@@ -138,7 +138,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             "summary": news.summary,
             "key_facts": [s.strip() for s in news.body.split(". ") if s.strip()][:3] or [news.summary],
         }
-
+    if insight["event"].get("published_at") is None:
+        insight["event"]["published_at"] = ctx.news.published_at.isoformat()
     # 5. relevance
     if "relevance" not in insight:
         rank = ctx.rank_result
@@ -306,7 +307,7 @@ def build_interpret_user_prompt(ctx: AgentContext) -> str:
         f"counterparties: {cps}\n"
         "</client_context>\n"
         f"<news>\n<id>{news.news_id}</id>\n<title>{news.title}</title>\n"
-        f"<url>{news.url}</url>\n<summary>{news.summary}</summary>\n<body>{news.body}</body>\n</news>\n"
+        f"<url>{news.url}</url>\n<published_at>{news.published_at.isoformat()}</published_at>\n<summary>{news.summary}</summary>\n<body>{news.body}</body>\n</news>\n"
         f"<relevance>\nscore: {rank.score}\nreasoning: {rank.reasoning}\n"
         f"matched_features: {rank.matched_features}\n</relevance>\n"
         f"<bank_analytics>\n{ana_block}\n</bank_analytics>\n"
@@ -476,6 +477,8 @@ class AgentRunner:
 
         ok = bool(result.get("ok"))
         warns = list(result.get("warnings") or [])
+        if not ok:
+            print(f"\n[DEBUG] CRITIC REJECTED: {warns}\n", flush=True)
         self._record(
             ctx,
             started,

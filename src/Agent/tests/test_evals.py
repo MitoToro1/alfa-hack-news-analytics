@@ -78,7 +78,8 @@ def test_evals_known_good_cases_pass():
 
     r = by_id["syn2_rate"]
     assert r.passed, r.failures
-    assert r.relevance_score <= 0.5
+    assert r.relevance_score >= 0.6
+    assert "CL_PRODUCT_GAR_MARK" in r.matched_features
 
     r = by_id["syn2_sanctions"]
     assert r.passed, r.failures

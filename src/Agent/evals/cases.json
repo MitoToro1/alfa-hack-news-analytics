@@ -61,9 +61,10 @@
       "case_id": "syn2_rate",
       "client_id": "SYN_2",
       "news_id": "news_001",
-      "description": "SYN_2 (без кредита) × ставка — не должно быть высокой релевантности",
+      "description": "SYN_2 (гарантии+ФТС) × ставка — релевантно через гарантии",
       "expectations": {
-        "max_relevance": 0.5
+        "min_relevance": 0.6,
+        "expected_features_subset": ["CL_PRODUCT_GAR_MARK"]
       }
     },
     {

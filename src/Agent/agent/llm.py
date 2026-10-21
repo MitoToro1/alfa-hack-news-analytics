@@ -102,6 +102,10 @@ class MockLLMClient(LLMClient):
             reasons.append(
                 "У компании есть кредитные продукты, новость затрагивает стоимость фондирования."
             )
+        if ("Банковские гарантии" in profile.products or profile.factoring_mark) and (kw & credit_kw):
+            score += 0.3
+            matched.append("CL_PRODUCT_GAR_MARK")
+            reasons.append("Гарантии/факторинг чувствительны к ставке.")
         if profile.fts_flag and (kw & trade_kw):
             score += 0.3
             matched.append("FTS_FLAG")
