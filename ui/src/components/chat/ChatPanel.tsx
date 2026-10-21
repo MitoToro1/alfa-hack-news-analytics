@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/states/ErrorState";
 import type { ChatIdle, ChatTurn } from "@/lib/use-agent-chat";
@@ -48,11 +47,15 @@ export function ChatPanel({
   onClose,
 }: ChatPanelProps) {
   const [draft, setDraft] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
 
-  // Прокручиваем вниз, когда появляются новые шаги и текст.
+  // Новые шаги докручиваем вниз, только если пользователь и так был внизу.
+  // Иначе предыдущий вопрос остаётся там, куда он прокрутил.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const el = listRef.current;
+    if (!el || !stickToBottom.current) return;
+    el.scrollTop = el.scrollHeight;
   }, [turns]);
 
   function handleSubmit(event: FormEvent) {
@@ -66,7 +69,7 @@ export function ChatPanel({
     <aside
       id={id}
       aria-label="Чат с агентом"
-      className="absolute inset-y-0 right-0 z-20 flex w-[380px] max-w-full flex-col border-l bg-background shadow-lg xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
+      className="fixed inset-0 z-30 flex w-full min-w-0 flex-col bg-background md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-20 md:w-[380px] md:border-l md:shadow-lg xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <h2 className="text-sm font-semibold">Спросить агента</h2>
@@ -75,8 +78,16 @@ export function ChatPanel({
         </Button>
       </div>
 
-      <ScrollArea className="min-h-0 min-w-0 flex-1">
-        <div className="flex flex-col gap-5 px-4 py-4">
+      <div
+        ref={listRef}
+        onScroll={() => {
+          const el = listRef.current;
+          if (!el) return;
+          stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      >
+        <div className="flex min-w-0 flex-col gap-5 px-4 py-4">
           {turns.length === 0 && idle === "loading" ? (
             <ChatSkeleton />
           ) : turns.length === 0 && idle === "error" ? (
@@ -95,9 +106,8 @@ export function ChatPanel({
               />
             ))
           )}
-          <div ref={endRef} />
         </div>
-      </ScrollArea>
+      </div>
 
       <form onSubmit={handleSubmit} className="flex shrink-0 gap-2 border-t px-4 py-3">
         <Input

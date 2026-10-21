@@ -33,9 +33,9 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
   const showAnswer = turn.answer && (phase === "typing" || phase === "finished");
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-lg bg-alfa-red px-3 py-2 text-sm text-primary-foreground">
+    <div className="flex min-w-0 flex-col gap-3 break-words">
+      <div className="flex min-w-0 justify-end">
+        <div className="max-w-[85%] min-w-0 break-words rounded-lg bg-alfa-red px-3 py-2 text-sm text-primary-foreground">
           {turn.question}
         </div>
       </div>
@@ -52,7 +52,7 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
       ) : null}
 
       {showAnswer && turn.answer ? (
-        <div className="animate-in rounded-lg bg-ai-soft px-3 py-2 text-sm duration-300 fade-in motion-reduce:animate-none">
+        <div className="min-w-0 animate-in break-words rounded-lg bg-ai-soft px-3 py-2 text-sm duration-300 fade-in motion-reduce:animate-none">
           <div className="mb-1 text-xs font-medium text-ai">Агент · AI</div>
           <AnswerText
             text={turn.answer.text}

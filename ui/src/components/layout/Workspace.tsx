@@ -41,6 +41,10 @@ export function Workspace({
   );
 
   const detailData = detail.state.status === "ok" ? detail.state.data : null;
+  // Имя клиента не сбрасываем, пока грузится другая новость или у неё нет разбора.
+  const loadedName = detailData?.insight.client_context.company_name;
+  const [companyName, setCompanyName] = useState<string | undefined>();
+  if (loadedName && loadedName !== companyName) setCompanyName(loadedName);
   // Пока лента грузится, карточку тоже показываем как загрузку.
   const detailState =
     feed.state.status === "loading" ? { status: "loading" as const } : detail.state;
@@ -48,13 +52,13 @@ export function Workspace({
   return (
     <div className="flex h-full flex-col">
       <Header
-        companyName={detailData?.insight.client_context.company_name}
+        companyName={companyName}
         chatOpen={chatOpen}
         chatPanelId={CHAT_PANEL_ID}
         onToggleChat={() => setChatOpen((open) => !open)}
       />
-      <main className="relative flex min-h-0 flex-1">
-        <div className="flex min-h-0 w-[380px] min-w-[280px] max-w-[40%] shrink-0 flex-col border-r bg-secondary/40">
+      <main className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="flex min-h-0 w-full flex-1 flex-col border-b bg-secondary/40 md:w-[380px] md:min-w-[280px] md:max-w-[40%] md:flex-none md:shrink-0 md:border-r md:border-b-0">
           <NewsFeed
             state={feed.state}
             selectedId={selectedId}
