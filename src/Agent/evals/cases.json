@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "syn1_rate",
+      "client_id": "SYN_1",
+      "news_id": "news_001",
+      "description": "SYN_1 (кредит+депозит+ФТС) × ставка ЦБ — ключевой кейс",
+      "expectations": {
+        "min_relevance": 0.6,
+        "expected_features_subset": ["CL_PRODUCT_LOA_MARK"],
+        "bank_perspective_required": true
+      }
+    },
+    {
+      "case_id": "syn1_gold",
+      "client_id": "SYN_1",
+      "news_id": "news_002",
+      "description": "SYN_1 × золото — есть аналитика ЦМИ по защитным активам",
+      "expectations": {
+        "bank_perspective_required": true
+      }
+    },
+    {
+      "case_id": "syn1_ruble",
+      "client_id": "SYN_1",
+      "news_id": "news_003",
+      "description": "SYN_1 × курс рубля — релевантно через ФТС, аналитики нет",
+      "expectations": {
+        "min_relevance": 0.5,
+        "expected_features_subset": ["FTS_FLAG"]
+      }
+    },
+    {
+      "case_id": "syn1_sanctions",
+      "client_id": "SYN_1",
+      "news_id": "news_004",
+      "description": "SYN_1 × санкции — ФТС, аналитики нет",
+      "expectations": {
+        "min_relevance": 0.5,
+        "expected_features_subset": ["FTS_FLAG"]
+      }
+    },
+    {
+      "case_id": "syn1_oil",
+      "client_id": "SYN_1",
+      "news_id": "news_005",
+      "description": "SYN_1 × нефть — не должно быть аналитики банка",
+      "expectations": {
+        "bank_perspective_forbidden": true
+      }
+    },
+    {
+      "case_id": "syn1_tax",
+      "client_id": "SYN_1",
+      "news_id": "news_006",
+      "description": "SYN_1 × налог на прибыль",
+      "expectations": {}
+    },
+    {
+      "case_id": "syn2_rate",
+      "client_id": "SYN_2",
+      "news_id": "news_001",
+      "description": "SYN_2 (без кредита) × ставка — не должно быть высокой релевантности",
+      "expectations": {
+        "max_relevance": 0.5
+      }
+    },
+    {
+      "case_id": "syn2_sanctions",
+      "client_id": "SYN_2",
+      "news_id": "news_004",
+      "description": "SYN_2 × санкции — релевантно через ФТС",
+      "expectations": {
+        "min_relevance": 0.6,
+        "expected_features_subset": ["FTS_FLAG"]
+      }
+    },
+    {
+      "case_id": "syn2_oil",
+      "client_id": "SYN_2",
+      "news_id": "news_005",
+      "description": "SYN_2 × нефть — нерелевантно",
+      "expectations": {
+        "max_relevance": 0.5
+      }
+    },
+    {
+      "case_id": "syn3_rate",
+      "client_id": "SYN_3",
+      "news_id": "news_001",
+      "description": "SYN_3 (кредит+лизинг, без ФТС) × ставка — релевантно через кредит",
+      "expectations": {
+        "min_relevance": 0.6,
+        "expected_features_subset": ["CL_PRODUCT_LOA_MARK"]
+      }
+    },
+    {
+      "case_id": "syn3_tax",
+      "client_id": "SYN_3",
+      "news_id": "news_006",
+      "description": "SYN_3 × налог — нет аналитики, ожидаем partial",
+      "expectations": {
+        "bank_perspective_forbidden": true
+      }
+    },
+    {
+      "case_id": "syn3_oil",
+      "client_id": "SYN_3",
+      "news_id": "news_005",
+      "description": "SYN_3 × нефть — нет аналитики, ожидаем partial",
+      "expectations": {
+        "bank_perspective_forbidden": true
+      }
+    }
+  ]
+}

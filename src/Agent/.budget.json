@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-21",
+  "spent_rub": 0.184,
+  "requests": [
+    {
+      "ts": "2026-10-21T06:38:21.304634+00:00",
+      "model": "google/gemma-4-26b-a4b-it",
+      "purpose": "rank",
+      "tokens_in": 86,
+      "tokens_out": 6,
+      "cost_rub": 0.092
+    },
+    {
+      "ts": "2026-10-21T06:44:04.819668+00:00",
+      "model": "google/gemma-4-26b-a4b-it",
+      "purpose": "rank",
+      "tokens_in": 86,
+      "tokens_out": 6,
+      "cost_rub": 0.092
+    }
+  ]
+}
