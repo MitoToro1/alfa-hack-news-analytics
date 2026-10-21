@@ -49,7 +49,7 @@ export function Sidebar({ chatOpen, chatPanelId, onToggleChat, onOpenFeed }: Sid
 
       <nav
         aria-label="Разделы"
-        className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:flex-col md:overflow-visible md:px-0"
+        className="-mx-1 flex flex-wrap gap-1 px-1 md:mx-0 md:flex-col md:flex-nowrap md:px-0"
       >
         {DISABLED_ITEMS.map((label) => (
           <button key={label} type="button" disabled className={cn(NAV_ITEM, "cursor-default")}>

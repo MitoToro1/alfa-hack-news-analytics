@@ -1,6 +1,6 @@
 import type { Source } from "@/types/insight";
 
-const BASE = "ml-0.5 rounded bg-muted px-1 text-xs font-medium text-muted-foreground";
+const BASE = "rounded bg-muted px-1 text-xs font-medium text-muted-foreground";
 
 /** Ссылка [n] на источник из карточки. Нет такого источника — просто текст. */
 export function AnswerCitation({
