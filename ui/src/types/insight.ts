@@ -1,0 +1,75 @@
+export type ClaimType = "fact" | "bank_analytics" | "ai_inference";
+export type SourceType = "news" | "bank_analytics" | "client_data";
+export type InsightStatus = "ok" | "partial" | "error";
+
+export interface Source {
+  id: string;               // "src_1"
+  type: SourceType;
+  title: string;
+  url?: string;
+  published_at?: string;    // ISO
+  snippet?: string;         // кусок текста для подсветки
+}
+
+export interface Section {
+  text: string;
+  claim_type: ClaimType;    // для цветовой метки на карточке
+  citations: string[];      // -> Source.id
+}
+
+export interface InsightCard {
+  insight_id: string;
+  title: string;            // заголовок новости
+  source_type: "external_news" | "alfa_analytics";
+  published_at: string;
+  relevance_score: number;  // 0..1, для сортировки/бейджа
+  has_bank_perspective: boolean;
+  risks_count: number;
+  opportunities_count: number;
+  preview: string;          // 1–2 предложения для карточки ленты
+}
+
+export interface InsightDetail {
+  schema_version: "1.0.0";
+  status: InsightStatus;
+  generated_at: string;
+  warnings: string[];
+  insight: {
+    insight_id: string;
+    client_context: {
+      client_id: string;
+      company_name: string;
+      industry: string;
+      products: string[];           // ["Кредит", "РКО", "Депозит"]
+    };
+    event: {
+      event_id: string;
+      title: string;
+      source_url: string;
+      source_type: "external_news" | "alfa_analytics";
+      published_at: string;
+      summary: string;
+      key_facts: string[];          // маркированный список "что произошло"
+    };
+    relevance: {
+      score: number;
+      reasoning: string;            // "почему это важно для компании"
+    };
+    interpretation: {
+      why_it_matters: Section;
+      risks: Section[];
+      opportunities: Section[];
+      actions: Section[];
+    };
+    bank_perspective: {
+      analysis: string;
+      source_url?: string;
+    } | null;                       // null -> на фронте скрываем блок
+    ai_summary: {
+      text: string;
+      model: string;                // "deepseek-v4.1-flash"
+      disclaimer: string;           // фикс. строка с бэка
+    };
+    sources: Source[];
+  };
+}
