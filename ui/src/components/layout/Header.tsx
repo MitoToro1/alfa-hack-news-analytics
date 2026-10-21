@@ -3,9 +3,17 @@ import { Button } from "@/components/ui/button";
 interface HeaderProps {
   /** Название компании из client_context карточки; нет — клиент не определён. */
   companyName?: string;
+  chatOpen: boolean;
+  chatPanelId: string;
+  onToggleChat: () => void;
 }
 
-export function Header({ companyName }: HeaderProps) {
+export function Header({
+  companyName,
+  chatOpen,
+  chatPanelId,
+  onToggleChat,
+}: HeaderProps) {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b bg-background px-6">
       <div className="flex items-center gap-3">
@@ -30,7 +38,15 @@ export function Header({ companyName }: HeaderProps) {
             {companyName ?? "Клиент не выбран"}
           </div>
         </div>
-        <Button size="sm">Сменить клиента</Button>
+        <Button
+          size="sm"
+          variant={chatOpen ? "outline" : "default"}
+          aria-expanded={chatOpen}
+          aria-controls={chatPanelId}
+          onClick={onToggleChat}
+        >
+          Спросить агента
+        </Button>
       </div>
     </header>
   );

@@ -7,47 +7,61 @@ import { AgentSteps } from "./AgentSteps";
 import { ChatMessageBubble } from "./ChatMessageBubble";
 
 interface ChatPanelProps {
+  id: string;
   messages: ChatMessage[];
   steps: AgentStep[];
   sources: Source[];
+  onClose: () => void;
 }
 
-export function ChatPanel({ messages, steps, sources }: ChatPanelProps) {
+/**
+ * Правая панель чата шириной 380px. На ширине от 1280px сдвигает карточку,
+ * на планшете накладывается поверх неё.
+ */
+export function ChatPanel({ id, messages, steps, sources, onClose }: ChatPanelProps) {
   return (
-    <section
-      className="flex h-72 shrink-0 flex-col border-t bg-background"
+    <aside
+      id={id}
       aria-label="Чат с агентом"
+      className="absolute inset-y-0 right-0 z-20 flex w-[380px] max-w-full flex-col border-l bg-background shadow-lg xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
-      <div className="flex min-h-0 flex-1">
-        <ScrollArea className="min-h-0 min-w-0 flex-1">
-          <div className="flex flex-col gap-3 px-6 py-4">
-            {messages.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Задайте вопрос по выбранной новости или клиенту.
-              </p>
-            ) : (
-              messages.map((m) => (
-                <ChatMessageBubble key={m.id} message={m} sources={sources} />
-              ))
-            )}
-          </div>
-        </ScrollArea>
+      <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
+        <h2 className="text-sm font-semibold">Спросить агента</h2>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Свернуть чат">
+          Свернуть
+        </Button>
+      </div>
 
-        <aside className="hidden w-64 shrink-0 border-l px-4 py-4 md:block">
+      {steps.length > 0 ? (
+        <div className="shrink-0 border-b bg-secondary/40 px-4 py-3">
           <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
             Шаги агента
           </h3>
           <AgentSteps steps={steps} />
-        </aside>
-      </div>
+        </div>
+      ) : null}
 
-      <form className="flex gap-2 border-t px-6 py-3">
+      <ScrollArea className="min-h-0 min-w-0 flex-1">
+        <div className="flex flex-col gap-3 px-4 py-4">
+          {messages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Задайте вопрос по выбранной новости или клиенту.
+            </p>
+          ) : (
+            messages.map((m) => (
+              <ChatMessageBubble key={m.id} message={m} sources={sources} />
+            ))
+          )}
+        </div>
+      </ScrollArea>
+
+      <form className="flex shrink-0 gap-2 border-t px-4 py-3">
         <Input
-          placeholder="Спросите агента о новости или клиенте…"
+          placeholder="Спросите агента…"
           aria-label="Вопрос агенту"
         />
         <Button type="button">Отправить</Button>
       </form>
-    </section>
+    </aside>
   );
 }
