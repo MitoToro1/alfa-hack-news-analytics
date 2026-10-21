@@ -19,7 +19,12 @@ export function AnswerText({ text, typedUnits, sources }: AnswerTextProps) {
         token.type === "text" ? (
           <span key={i}>{token.value}</span>
         ) : (
-          <AnswerCitation key={i} number={token.number} sources={sources} />
+          <AnswerCitation
+            key={i}
+            number={token.number}
+            suffix={token.suffix}
+            sources={sources}
+          />
         ),
       )}
       {typing ? (

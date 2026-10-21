@@ -1,3 +1,5 @@
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/states/ErrorState";
 import { getDisplaySteps } from "@/lib/agent-trace";
 import { getTurnPhase, type ChatTurn } from "@/lib/use-agent-chat";
 import type { Source } from "@/types/insight";
@@ -7,14 +9,25 @@ import { AnswerText } from "./AnswerText";
 interface ChatTurnViewProps {
   turn: ChatTurn;
   sources: Source[];
+  onRetry?: () => void;
 }
 
 function AgentNote({ children }: { children: string }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
+function TurnSkeleton() {
+  return (
+    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Агент готовит ответ">
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-4/5" />
+    </div>
+  );
+}
+
 /** Один вопрос: пузырь пользователя → шаги агента → ответ. */
-export function ChatTurnView({ turn, sources }: ChatTurnViewProps) {
+export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
   const phase = getTurnPhase(turn);
   const steps = getDisplaySteps(turn.trace);
   const showAnswer = turn.answer && (phase === "typing" || phase === "finished");
@@ -27,9 +40,9 @@ export function ChatTurnView({ turn, sources }: ChatTurnViewProps) {
         </div>
       </div>
 
-      {phase === "loading" ? <AgentNote>Агент приступает к работе…</AgentNote> : null}
-      {phase === "error" ? (
-        <AgentNote>Не удалось получить ответ агента. Попробуйте ещё раз.</AgentNote>
+      {phase === "loading" ? <TurnSkeleton /> : null}
+      {phase === "error" && onRetry ? (
+        <ErrorState message="Не удалось получить ответ агента." onRetry={onRetry} />
       ) : null}
 
       <AgentTrace steps={steps} doneCount={turn.doneCount} />
