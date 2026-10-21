@@ -18,10 +18,10 @@ if TYPE_CHECKING:
 
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 DEFAULT_MODEL_PER_PURPOSE = {
-    "plan": "gemma-4-26b-a4b",
-    "rank": "gemma-4-26b-a4b",
-    "interpret": "deepseek-v4.1-flash",
-    "critic": "gemma-4-26b-a4b",
+    "plan": "google/gemma-4-26b-a4b-it",
+    "rank": "google/gemma-4-26b-a4b-it",
+    "interpret": "deepseek/deepseek-v4.1-flash",
+    "critic": "google/gemma-4-26b-a4b-it",
 }
 
 

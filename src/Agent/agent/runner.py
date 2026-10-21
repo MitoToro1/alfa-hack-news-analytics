@@ -27,6 +27,213 @@ PROMPTS = {
 
 MODEL_DEFAULT = "mock-llm"
 
+_NORMALIZE_VERDICT_MAP = {
+    "highly relevant": "relevant",
+    "very relevant": "relevant",
+    "relevant": "relevant",
+    "somewhat relevant": "borderline",
+    "medium": "borderline",
+    "borderline": "borderline",
+    "low relevance": "irrelevant",
+    "not relevant": "irrelevant",
+    "irrelevant": "irrelevant",
+}
+
+_NORMALIZE_FEATURE_MAP = {
+    "рко": "CL_PRODUCT_RKO_MARK",
+    "банковские гарантии": "CL_PRODUCT_GAR_MARK",
+    "гарантии": "CL_PRODUCT_GAR_MARK",
+    "кредит": "CL_PRODUCT_LOA_MARK",
+    "кредиты": "CL_PRODUCT_LOA_MARK",
+    "кредитный": "CL_PRODUCT_LOA_MARK",
+    "кредитный портфель": "CL_PRODUCT_LOA_MARK",
+    "лизинг": "CL_PRODUCT_LEA_MARK",
+    "депозит": "CL_PRODUCT_DEP_MARK",
+    "депозиты": "CL_PRODUCT_DEP_MARK",
+    "зарплатный проект": "CL_PRODUCT_ZPP_MARK",
+    "зпп": "CL_PRODUCT_ZPP_MARK",
+    "фтс": "FTS_FLAG",
+    "вэд": "FTS_FLAG",
+    "факторинг": "FACTORING_MARK",
+}
+
+_KNOWN_TECHNICAL_FLAGS = {
+    "CL_PRODUCT_RKO_MARK", "CL_PRODUCT_GAR_MARK", "CL_PRODUCT_LOA_MARK",
+    "CL_PRODUCT_LEA_MARK", "CL_PRODUCT_DEP_MARK", "CL_PRODUCT_ZPP_MARK",
+    "FTS_FLAG", "FACTORING_MARK",
+}
+
+
+def _normalize_rank_payload(payload, ctx) -> dict:
+    """Терпимая нормализация сырого JSON ранкера до валидации Pydantic."""
+    if not isinstance(payload, dict):
+        return payload
+    out = dict(payload)
+    if not out.get("news_id"):
+        out["news_id"] = ctx.news_id
+    v = out.get("verdict")
+    if isinstance(v, str):
+        out["verdict"] = _NORMALIZE_VERDICT_MAP.get(v.strip().lower(), "borderline")
+    raw_feats = out.get("matched_features") or []
+    normalized: list[str] = []
+    for item in raw_feats:
+        if not isinstance(item, str):
+            continue
+        s = item.strip()
+        if s in _KNOWN_TECHNICAL_FLAGS:
+            normalized.append(s)
+        else:
+            mapped = _NORMALIZE_FEATURE_MAP.get(s.lower())
+            if mapped:
+                normalized.append(mapped)
+    out["matched_features"] = normalized
+    return out
+
+
+def _normalize_insight_payload(payload, ctx) -> dict:
+    """Терпимая нормализация сырого JSON интерпретатора до валидации Pydantic."""
+    if not isinstance(payload, dict):
+        return payload
+    out = dict(payload)
+
+    # 1. Top-level поля
+    out.setdefault("schema_version", "1.0.0")
+    if "generated_at" not in out:
+        out["generated_at"] = datetime.now(timezone.utc).isoformat()
+    out.setdefault("warnings", [])
+
+    # 2. Обёртка insight, если модель вернула плоскую структуру
+    if "insight" not in out:
+        insight = {}
+        for key in [
+            "client_id", "company_name", "news_id", "status", "warning",
+            "bank_perspective", "why_it_matters", "risks", "opportunities",
+            "actions", "sources", "insight_id",
+        ]:
+            if key in out:
+                insight[key] = out.pop(key)
+        out["insight"] = insight
+
+    insight = out["insight"]
+
+    # 3. client_context
+    if "client_context" not in insight:
+        profile = ctx.profile
+        insight["client_context"] = {
+            "client_id": profile.client_id,
+            "company_name": profile.company_name,
+            "industry": profile.industry,
+            "products": profile.products,
+        }
+
+    # 4. event
+    if "event" not in insight:
+        news = ctx.news
+        insight["event"] = {
+            "event_id": news.news_id,
+            "title": news.title,
+            "source_url": news.url,
+            "source_type": "external_news",
+            "published_at": news.published_at.isoformat(),
+            "summary": news.summary,
+            "key_facts": [s.strip() for s in news.body.split(". ") if s.strip()][:3] or [news.summary],
+        }
+
+    # 5. relevance
+    if "relevance" not in insight:
+        rank = ctx.rank_result
+        insight["relevance"] = {
+            "score": rank.score if rank else 0.5,
+            "reasoning": rank.reasoning if rank else "",
+        }
+
+    # 6. why_it_matters: плоская структура -> Section
+    wim = insight.get("why_it_matters")
+    if isinstance(wim, dict) and "text" not in wim:
+        parts = []
+        if wim.get("fact"): parts.append(wim["fact"])
+        if wim.get("bank_analytics"): parts.append(wim["bank_analytics"])
+        if wim.get("ai_inference"): parts.append(wim["ai_inference"])
+        insight["why_it_matters"] = {
+            "text": " ".join(parts) if parts else "",
+            "claim_type": "ai_inference",
+            "citations": wim.get("citations", []),
+        }
+
+    # 7. risks / opportunities / actions: dict -> [Section]
+    for key in ["risks", "opportunities", "actions"]:
+        val = insight.get(key)
+        if isinstance(val, dict):
+            val = [val]
+        if isinstance(val, list):
+            normalized_items = []
+            for item in val:
+                if not isinstance(item, dict):
+                    continue
+                if "text" in item:
+                    normalized_items.append(item)
+                else:
+                    parts = []
+                    if item.get("fact"): parts.append(item["fact"])
+                    if item.get("bank_analytics"): parts.append(item["bank_analytics"])
+                    if item.get("ai_inference"): parts.append(item["ai_inference"])
+                    normalized_items.append({
+                        "text": " ".join(parts) if parts else "",
+                        "claim_type": "ai_inference",
+                        "citations": item.get("citations", []),
+                    })
+            insight[key] = normalized_items
+
+    # 8. bank_perspective: {summary, citations} -> {analysis, source_url}
+    bp = insight.get("bank_perspective")
+    if isinstance(bp, dict) and "analysis" not in bp:
+        if "summary" in bp:
+            insight["bank_perspective"] = {
+                "analysis": bp["summary"],
+                "source_url": None,
+            }
+        else:
+            insight["bank_perspective"] = None
+    elif bp is None:
+        insight["bank_perspective"] = None
+
+    # 9. ai_summary
+    if "ai_summary" not in insight:
+        summary_text = ""
+        if insight.get("why_it_matters"):
+            summary_text = insight["why_it_matters"].get("text", "")
+        insight["ai_summary"] = {
+            "text": summary_text[:500],
+            "model": "deepseek-v4.1-flash",
+            "disclaimer": "Сформулировано AI на основе фактов, аналитики Альфа-Банка и данных о компании.",
+        }
+
+    # 10. sources: type "fact" -> "news", отбрасываем битые
+    sources = insight.get("sources", [])
+    normalized_sources = []
+    for src in sources:
+        if not isinstance(src, dict) or "id" not in src:
+            continue
+        s = dict(src)
+        st = s.get("type")
+        if st == "fact":
+            s["type"] = "news"
+        elif st not in ("news", "bank_analytics", "client_data"):
+            s["type"] = "news"
+        s.setdefault("title", "Источник")
+        normalized_sources.append(s)
+    insight["sources"] = normalized_sources
+
+    # 11. status
+    if "status" not in out:
+        out["status"] = "ok" if insight.get("bank_perspective") else "partial"
+
+    # 12. insight_id
+    if "insight_id" not in insight:
+        insight["insight_id"] = f"ins_{ctx.client_id}_{ctx.news_id}"
+
+    return out
+
 
 class AgentError(Exception):
     def __init__(self, message: str, ctx: AgentContext | None = None):
@@ -187,6 +394,7 @@ class AgentRunner:
         try:
             plan = AgentPlan.model_validate(extract_json(text))
         except Exception as exc:
+            print(f"\n[DEBUG] RAW LLM OUTPUT (plan):\n{text}\n", flush=True)
             raise AgentError(f"План не прошёл валидацию: {exc}", ctx) from exc
         ctx.plan = plan
         self._record(ctx, started, f"plan:{len(plan.steps)} steps", llm_usage=usage)
@@ -224,8 +432,10 @@ class AgentRunner:
             ctx=ctx,
         )
         try:
-            rank = RankResult.model_validate(extract_json(text))
+            payload = _normalize_rank_payload(extract_json(text), ctx)
+            rank = RankResult.model_validate(payload)
         except Exception as exc:
+            print(f"\n[DEBUG] RAW LLM OUTPUT (rank):\n{text}\n", flush=True)
             raise AgentError(f"Ранкер вернул невалидный JSON: {exc}", ctx) from exc
         ctx.rank_result = rank
         self._record(ctx, started, f"score={rank.score}", llm_usage=usage)
@@ -241,8 +451,10 @@ class AgentRunner:
             ctx=ctx,
         )
         try:
-            detail = InsightDetail.model_validate(extract_json(text))
+            payload = _normalize_insight_payload(extract_json(text), ctx)
+            detail = InsightDetail.model_validate(payload)
         except Exception as exc:
+            print(f"\n[DEBUG] RAW LLM OUTPUT (interpret):\n{text}\n", flush=True)
             raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
         ctx.insight = detail
         self._record(ctx, started, f"status={detail.status.value}", llm_usage=usage)

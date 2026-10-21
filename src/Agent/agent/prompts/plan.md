@@ -5,4 +5,17 @@
 - get_counterparties(client_id) — контрагенты и объёмы платежей.
 - search_news(query) — поиск новостей.
 - search_alfa_analytics(query) — аналитика Альфа-Банка (ЦМИ).
-Отвечай строго JSON по схеме AgentPlan без markdown-обёрток.
+
+Твой ответ должен быть СТРОГО валидным JSON-объектом без markdown-обёрток (без ```json), ровно по этой схеме:
+{
+  "plan_id": "plan_1",
+  "goal": "оценить влияние на компанию",
+  "steps": [
+    {
+      "step_id": 1,
+      "tool": "get_company_profile",
+      "args": {"client_id": "SYN_1"},
+      "purpose": "получить профиль"
+    }
+  ]
+}

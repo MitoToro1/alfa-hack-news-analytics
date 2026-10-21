@@ -93,6 +93,12 @@ def _make_client(tmp_path, handler, **kwargs):
         client=async_client,
         retry_backoff_base=0.0,
         retry_jitter=0.0,
+        model_per_purpose={
+            "plan": "google/gemma-4-26b-a4b-it",
+            "rank": "google/gemma-4-26b-a4b-it",
+            "interpret": "deepseek/deepseek-v4.1-flash",
+            "critic": "google/gemma-4-26b-a4b-it",
+        },
         **kwargs,
     )
 
@@ -119,7 +125,7 @@ def test_real_llm_success_records_budget(tmp_path):
 
     assert content == '{"ok": true}'
     assert usage["purpose"] == "rank"
-    assert usage["model"] == "gemma-4-26b-a4b"
+    assert usage["model"] == "google/gemma-4-26b-a4b-it"
     assert usage["attempt"] == 1
     assert client.budget.status()["spent_rub"] > 0
     assert len(calls) == 1
@@ -166,8 +172,8 @@ def test_real_llm_per_purpose_model(tmp_path):
     _run(client.complete(system="s", user="u", purpose="interpret", ctx=None))
     _run(client.complete(system="s", user="u", purpose="rank", ctx=None))
 
-    assert seen_models[0] == "deepseek-v4.1-flash"
-    assert seen_models[1] == "gemma-4-26b-a4b"
+    assert seen_models[0] == "deepseek/deepseek-v4.1-flash"
+    assert seen_models[1] == "google/gemma-4-26b-a4b-it"
 
 
 def test_real_llm_budget_exceeded_preflight(tmp_path):
@@ -286,6 +292,12 @@ def test_real_llm_runner_integration(tmp_path):
         client=async_client,
         retry_backoff_base=0.0,
         retry_jitter=0.0,
+        model_per_purpose={
+            "plan": "google/gemma-4-26b-a4b-it",
+            "rank": "google/gemma-4-26b-a4b-it",
+            "interpret": "deepseek/deepseek-v4.1-flash",
+            "critic": "google/gemma-4-26b-a4b-it",
+        },
     )
     runner = AgentRunner(llm=llm)
     detail = _run(runner.run(client_id="SYN_1", news_id="news_001"))
