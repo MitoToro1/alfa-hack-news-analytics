@@ -29,10 +29,7 @@ export function WeeklyInsightCard({ item, onOpen }: WeeklyInsightCardProps) {
         </button>
       </h3>
       {item.preview ? (
-        <p className="line-clamp-3 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Почему вам: </span>
-          {item.preview}
-        </p>
+        <p className="line-clamp-3 text-sm text-muted-foreground">{item.preview}</p>
       ) : null}
     </article>
   );

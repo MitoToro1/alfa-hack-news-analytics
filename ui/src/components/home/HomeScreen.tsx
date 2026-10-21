@@ -42,14 +42,19 @@ export function HomeScreen({
         <h1 className="text-3xl leading-tight font-bold">Добрый день, {DEMO_USER_NAME}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
-      <AccountsBlock />
-      <WeeklyInsightsBlock
-        state={state}
-        companyName={companyName}
-        onOpenFeed={onOpenFeed}
-        onOpenInsight={onOpenInsight}
-        onRetry={onRetry}
-      />
+      {/* До 640px инсайты выше счетов, чтобы карточки попали на первый экран. */}
+      <div className="order-2 min-[641px]:order-none">
+        <AccountsBlock />
+      </div>
+      <div className="order-1 min-[641px]:order-none">
+        <WeeklyInsightsBlock
+          state={state}
+          companyName={companyName}
+          onOpenFeed={onOpenFeed}
+          onOpenInsight={onOpenInsight}
+          onRetry={onRetry}
+        />
+      </div>
     </div>
   );
 }

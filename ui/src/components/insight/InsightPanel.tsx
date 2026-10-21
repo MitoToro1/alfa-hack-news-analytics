@@ -50,7 +50,8 @@ export function InsightPanel({ selected, companyName, state, onRetry, onBack }: 
         </div>
       );
     } else if (!selected) {
-      content = <Message>Пока нет новостей для клиента</Message>;
+      // Панель открыта по ?news=, но такого id в ленте нет.
+      content = <Message>Новость не найдена</Message>;
     } else {
       content = <Message>Для этой новости разбор пока не готов.</Message>;
     }
