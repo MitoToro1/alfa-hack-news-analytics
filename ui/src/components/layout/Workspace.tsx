@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { InsightPanel } from "@/components/insight/InsightPanel";
-import { Header } from "@/components/layout/Header";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { NewsFeed } from "@/components/news/NewsFeed";
 import { getInsight, getInsights } from "@/lib/api";
 import type { MockMode } from "@/lib/mock-mode";
@@ -27,16 +27,17 @@ export function Workspace({
   // Чат по умолчанию свёрнут.
   const [chatOpen, setChatOpen] = useState(false);
 
-  // Пока пользователь ничего не выбрал, открыта первая (самая важная) новость.
+  // Какой инсайт открыт; пока ничего не выбрано, показываем ленту.
   const [pickedId, setPickedId] = useState<string | undefined>();
   const items = feed.state.status === "ok" ? feed.state.data : [];
-  const selected = items.find((i) => i.insight_id === pickedId) ?? items[0];
-  const selectedId = selected?.insight_id;
+  const selected = items.find((i) => i.insight_id === pickedId);
 
+  // Разбор грузим и для ленты (первая новость): из него берём название компании.
+  const detailId = selected?.insight_id ?? items[0]?.insight_id;
   const detail = useAsyncData(
     useCallback(
-      () => getInsight(clientId, selectedId, mockMode),
-      [clientId, selectedId, mockMode],
+      () => getInsight(clientId, detailId, mockMode),
+      [clientId, detailId, mockMode],
     ),
   );
 
@@ -50,24 +51,32 @@ export function Workspace({
     feed.state.status === "loading" ? { status: "loading" as const } : detail.state;
 
   return (
-    <div className="flex h-full flex-col">
-      <Header
-        companyName={companyName}
+    <div className="flex h-full flex-col gap-3 bg-page p-3 md:flex-row md:gap-5 md:p-5">
+      <Sidebar
         chatOpen={chatOpen}
         chatPanelId={CHAT_PANEL_ID}
         onToggleChat={() => setChatOpen((open) => !open)}
+        onOpenFeed={() => setPickedId(undefined)}
       />
-      <main className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="flex min-h-0 w-full flex-1 flex-col border-b bg-secondary/40 md:w-[380px] md:min-w-[280px] md:max-w-[40%] md:flex-none md:shrink-0 md:border-r md:border-b-0">
-          <NewsFeed
-            state={feed.state}
-            selectedId={selectedId}
-            onSelect={setPickedId}
-            onRetry={feed.retry}
-          />
-        </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <InsightPanel selected={selected} state={detailState} onRetry={detail.retry} />
+      <main className="relative flex min-h-0 min-w-0 flex-1 gap-5">
+        {/* key: при смене экрана прокрутка начинается сверху */}
+        <div key={selected?.insight_id ?? "feed"} className="@container min-h-0 min-w-0 flex-1 overflow-y-auto">
+          {selected ? (
+            <InsightPanel
+              selected={selected}
+              companyName={companyName}
+              state={detailState}
+              onRetry={detail.retry}
+              onBack={() => setPickedId(undefined)}
+            />
+          ) : (
+            <NewsFeed
+              state={feed.state}
+              companyName={companyName}
+              onSelect={setPickedId}
+              onRetry={feed.retry}
+            />
+          )}
         </div>
         {chatOpen ? (
           <ChatPanel

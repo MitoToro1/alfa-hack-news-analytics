@@ -1,78 +1,88 @@
-import { ScrollArea } from "@/components/ui/scroll-area";
+"use client";
+
+import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/states/ErrorState";
+import { matchesFilter, type FeedFilter } from "@/lib/insight-kind";
 import type { AsyncState } from "@/lib/use-async-data";
 import type { InsightCard } from "@/types/insight";
-import { NewsListItem } from "./NewsListItem";
+import { FeedFilters } from "./FeedFilters";
+import { NewsCard } from "./NewsCard";
 
 interface NewsFeedProps {
   state: AsyncState<InsightCard[]>;
-  selectedId?: string;
+  /** Название компании из client_context; пока неизвестно — общий заголовок. */
+  companyName?: string;
   onSelect: (insightId: string) => void;
   onRetry: () => void;
 }
 
+const GRID = "grid grid-cols-1 gap-3 @2xl:grid-cols-2";
+
 function FeedSkeleton() {
   return (
-    <ul className="flex flex-col gap-3 px-6 pb-6" aria-busy="true" aria-label="Загрузка ленты">
-      {[0, 1, 2].map((i) => (
-        <li key={i} className="rounded-lg border bg-card p-4">
-          <div className="mb-3 flex justify-between">
-            <Skeleton className="h-3 w-28" />
-            <Skeleton className="h-3 w-16" />
-          </div>
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="mt-2 h-4 w-4/5" />
-          <Skeleton className="mt-3 h-3 w-2/3" />
+    <ul className={GRID} aria-busy="true" aria-label="Загрузка ленты">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="rounded-card bg-card p-5">
+          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="mt-4 h-5 w-full" />
+          <Skeleton className="mt-2 h-5 w-4/5" />
+          <Skeleton className="mt-4 h-3 w-2/3" />
+          <Skeleton className="mt-6 h-9 w-40 rounded-full" />
         </li>
       ))}
     </ul>
   );
 }
 
-export function NewsFeed({ state, selectedId, onSelect, onRetry }: NewsFeedProps) {
+function Message({ children }: { children: string }) {
+  return <p className="rounded-card bg-card p-6 text-sm text-muted-foreground">{children}</p>;
+}
+
+export function NewsFeed({ state, companyName, onSelect, onRetry }: NewsFeedProps) {
+  const [filter, setFilter] = useState<FeedFilter>("all");
+
   let body;
+  let count: number | null = null;
   if (state.status === "loading") {
     body = <FeedSkeleton />;
   } else if (state.status === "error") {
     body = (
-      <ErrorState
-        className="px-6 py-8"
-        message="Не удалось загрузить ленту."
-        onRetry={onRetry}
-      />
+      <div className="rounded-card bg-card p-6">
+        <ErrorState message="Не удалось загрузить ленту." onRetry={onRetry} />
+      </div>
     );
   } else if (state.data.length === 0) {
-    body = (
-      <p className="px-6 py-8 text-sm text-muted-foreground">
-        Пока нет новостей для клиента
-      </p>
-    );
+    body = <Message>Пока нет новостей для клиента</Message>;
   } else {
-    body = (
-      <ul className="flex flex-col gap-3 px-6 pb-6">
-        {state.data.map((item) => (
-          <li key={item.insight_id}>
-            <NewsListItem
-              item={item}
-              selected={item.insight_id === selectedId}
-              onSelect={onSelect}
-            />
-          </li>
-        ))}
-      </ul>
-    );
+    count = state.data.length;
+    const visible = state.data.filter((item) => matchesFilter(item, filter));
+    body =
+      visible.length === 0 ? (
+        <Message>В этой категории пока ничего нет</Message>
+      ) : (
+        <ul className={GRID}>
+          {visible.map((item) => (
+            <li key={item.insight_id}>
+              <NewsCard item={item} onSelect={onSelect} />
+            </li>
+          ))}
+        </ul>
+      );
   }
 
   return (
-    <section className="flex min-h-0 flex-col" aria-label="Лента новостей">
-      <div className="px-6 pb-3 pt-5">
-        <h2 className="text-lg font-semibold">Лента новостей</h2>
-        <p className="text-xs text-muted-foreground">
-          Сначала самое важное для клиента
-        </p>
+    <section className="flex flex-col gap-4" aria-label="Лента новостей">
+      <div>
+        <h1 className="text-3xl leading-tight font-bold">
+          {companyName ? `Лента для ${companyName}` : "Лента новостей"}
+        </h1>
+        {count !== null ? (
+          <p className="mt-1 text-sm text-muted-foreground">Важных для вас новостей: {count}</p>
+        ) : null}
       </div>
-      <ScrollArea className="min-h-0 min-w-0 flex-1">{body}</ScrollArea>
+      <FeedFilters value={filter} onChange={setFilter} />
+      {body}
     </section>
   );
 }

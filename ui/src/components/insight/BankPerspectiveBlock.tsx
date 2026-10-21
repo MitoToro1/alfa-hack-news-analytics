@@ -1,9 +1,8 @@
 import type { InsightDetail } from "@/types/insight";
-import { InsightSection } from "./InsightSection";
 
 type BankPerspective = InsightDetail["insight"]["bank_perspective"];
 
-/** Позиция Альфа-Банка. Если бэк прислал null — блок скрываем целиком. */
+/** Позиция Альфа-Банка (синий блок). Если бэк прислал null — блок скрываем целиком. */
 export function BankPerspectiveBlock({
   bankPerspective,
 }: {
@@ -11,18 +10,21 @@ export function BankPerspectiveBlock({
 }) {
   if (!bankPerspective) return null;
   return (
-    <InsightSection title="Позиция Альфа-Банка" tone="bank" tag="Аналитика банка">
-      <p className="text-sm">{bankPerspective.analysis}</p>
+    <section className="rounded-card bg-bank-soft px-5 py-4 text-sm">
+      <p>
+        <strong className="font-semibold text-bank">Позиция Альфа-Банка:</strong>{" "}
+        {bankPerspective.analysis}
+      </p>
       {bankPerspective.source_url ? (
         <a
           href={bankPerspective.source_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block text-xs text-alfa-red hover:underline"
+          className="mt-2 inline-block text-xs font-medium text-bank hover:underline"
         >
           Материал банка →
         </a>
       ) : null}
-    </InsightSection>
+    </section>
   );
 }

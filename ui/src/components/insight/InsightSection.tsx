@@ -1,23 +1,22 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-type Tone = "plain" | "fact" | "bank" | "ai";
+type Tone = "plain" | "ai";
 
 const TONE_CLASSES: Record<Tone, string> = {
-  plain: "border-border bg-card",
-  fact: "border-fact/30 bg-fact-soft",
-  bank: "border-alfa-red/30 bg-alfa-red-soft",
-  ai: "border-ai/30 bg-ai-soft",
+  plain: "bg-card",
+  ai: "bg-ai-soft",
 };
 
 interface InsightSectionProps {
   title: string;
   tone?: Tone;
-  /** Метка автора блока: «Подтверждено», «Альфа-Банк», «AI». */
+  /** Метка автора блока, например «AI». */
   tag?: string;
   children: ReactNode;
 }
 
+/** Белая карточка с заголовком — основа блоков страницы инсайта. */
 export function InsightSection({
   title,
   tone = "plain",
@@ -25,11 +24,16 @@ export function InsightSection({
   children,
 }: InsightSectionProps) {
   return (
-    <section className={cn("rounded-lg border p-4", TONE_CLASSES[tone])}>
+    <section className={cn("rounded-card p-5", TONE_CLASSES[tone])}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h2 className="text-base font-semibold">{title}</h2>
         {tag ? (
-          <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium opacity-80">
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+              tone === "ai" && "bg-ai/10 text-ai",
+            )}
+          >
             {tag}
           </span>
         ) : null}

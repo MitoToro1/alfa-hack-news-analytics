@@ -15,6 +15,15 @@
   --color-fact-soft: var(--fact-soft);
   --color-ai: var(--ai);
   --color-ai-soft: var(--ai-soft);
+  --color-page: var(--page);
+  --color-risk: var(--risk);
+  --color-risk-soft: var(--risk-soft);
+  --color-opportunity: var(--opportunity);
+  --color-opportunity-soft: var(--opportunity-soft);
+  --color-bank: var(--bank);
+  --color-bank-soft: var(--bank-soft);
+  --radius-card: 1.25rem;
+  --radius-panel: 1.5rem;
   --color-importance-high: var(--importance-high);
   --color-importance-medium: var(--importance-medium);
   --color-importance-low: var(--importance-low);
@@ -66,7 +75,17 @@
   --popover-foreground: oklch(0.145 0 0);
   /* Альфа-красный (#EF3124) — единственный акцент */
   --alfa-red: oklch(0.62 0.235 28.5);
-  --alfa-red-soft: oklch(0.97 0.02 25);
+  --alfa-red-soft: oklch(0.94 0.035 25);
+  /* Серый фон страницы, на нём лежат белые карточки */
+  --page: #f1f2f4;
+  /* Метки ленты: риск / возможность */
+  --risk: #c8281c;
+  --risk-soft: #fde2de;
+  --opportunity: #0e7a3c;
+  --opportunity-soft: #ddf3e4;
+  /* Позиция Альфа-Банка и плашки источников */
+  --bank: #0b4fd6;
+  --bank-soft: #e6edfc;
   --primary: var(--alfa-red);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);

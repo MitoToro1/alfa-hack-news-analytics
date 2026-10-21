@@ -3,6 +3,7 @@ import { InsightSection } from "./InsightSection";
 
 type AiSummary = InsightDetail["insight"]["ai_summary"];
 
+/** Вывод модели: всегда с явной пометкой AI, отдельно от фактов и позиции банка. */
 export function AiSummaryBlock({ aiSummary }: { aiSummary: AiSummary | undefined }) {
   if (!aiSummary) return null;
   return (
