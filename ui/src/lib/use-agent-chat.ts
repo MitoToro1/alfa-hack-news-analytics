@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { askAgent } from "@/lib/api";
+import { askAgent, type TraceTotals } from "@/lib/api";
 import type { MockMode } from "@/lib/mock-mode";
 import {
   getDisplaySteps,
-  getStepDelayMs,
   isFailedStep,
 } from "@/lib/agent-trace";
+import { TRACE_STEP_MS } from "@/components/trace/TracePlayback";
 import { answerLength, tokenizeAnswer } from "@/lib/answer-text";
 import type { AgentAnswer } from "@/lib/types";
 import type { InsightDetail, TraceStep } from "@/types/insight";
@@ -18,6 +18,7 @@ export interface ChatTurn {
   loading: boolean;
   error: boolean;
   trace: TraceStep[];
+  traceTotals: TraceTotals | null;
   answer: AgentAnswer | null;
   /** Ответ взят из демо-мока: агент недоступен. */
   demo: boolean;
@@ -86,6 +87,7 @@ export function useAgentChat(
           loading: true,
           error: false,
           trace: [],
+          traceTotals: null,
           answer: null,
           demo: false,
           doneCount: 0,
@@ -93,8 +95,8 @@ export function useAgentChat(
         },
       ]);
       askAgent(text, insightId, mockMode, insight)
-        .then(({ trace, answer, demo }) =>
-          updateTurn(id, (t) => ({ ...t, loading: false, trace, answer, demo })),
+        .then(({ trace, traceTotals, answer, demo }) =>
+          updateTurn(id, (t) => ({ ...t, loading: false, trace, traceTotals, answer, demo })),
         )
         .catch(() => updateTurn(id, (t) => ({ ...t, loading: false, error: true })));
       return true;
@@ -116,14 +118,15 @@ export function useAgentChat(
         loading: true,
         error: false,
         trace: [],
+        traceTotals: null,
         answer: null,
         demo: false,
         doneCount: 0,
         typedUnits: 0,
       }));
       askAgent(last.question, insightId, mockMode, insight)
-        .then(({ trace, answer, demo }) =>
-          updateTurn(last.id, (t) => ({ ...t, loading: false, trace, answer, demo })),
+        .then(({ trace, traceTotals, answer, demo }) =>
+          updateTurn(last.id, (t) => ({ ...t, loading: false, trace, traceTotals, answer, demo })),
         )
         .catch(() => updateTurn(last.id, (t) => ({ ...t, loading: false, error: true })));
       return;
@@ -142,8 +145,15 @@ export function useAgentChat(
     let delay: number;
     let patch: (turn: ChatTurn) => ChatTurn;
     if (phase === "steps") {
-      delay = getStepDelayMs(getDisplaySteps(active.trace)[active.doneCount]);
-      patch = (t) => ({ ...t, doneCount: t.doneCount + 1 });
+      const steps = getDisplaySteps(active.trace);
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      delay = reduced ? 0 : TRACE_STEP_MS;
+      patch = (t) => ({
+        ...t,
+        doneCount: reduced ? steps.length : t.doneCount + 1,
+      });
     } else if (phase === "typing") {
       delay = TYPING_TICK_MS;
       patch = (t) => ({ ...t, typedUnits: t.typedUnits + TYPING_UNITS_PER_TICK });

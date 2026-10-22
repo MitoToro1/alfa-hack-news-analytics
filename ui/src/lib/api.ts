@@ -82,8 +82,15 @@ export function getClients(): ClientInfo[] {
   return mockClients().map((c) => ({ client_id: c.client_id, company_name: c.client_id }));
 }
 
+export interface TraceTotals {
+  totalDurationMs: number;
+  totalCostRub: number;
+}
+
 export interface AgentReply {
   trace: TraceStep[];
+  /** Итог прогона, если бэк или мок его прислал. */
+  traceTotals: TraceTotals | null;
   answer: AgentAnswer;
   /** true — ответ взят из демо-мока, потому что агент недоступен. */
   demo: boolean;
@@ -100,7 +107,17 @@ function parseChatReply(body: unknown): AgentReply | null {
         ? (answer as { text: string }).text
         : null;
   if (!text) return null;
-  return { trace: Array.isArray(trace) ? (trace as TraceStep[]) : [], answer: { text }, demo: false };
+  const raw = body as { total_duration_ms?: unknown; total_cost_rub?: unknown };
+  const traceTotals =
+    typeof raw.total_duration_ms === "number" && typeof raw.total_cost_rub === "number"
+      ? { totalDurationMs: raw.total_duration_ms, totalCostRub: raw.total_cost_rub }
+      : null;
+  return {
+    trace: Array.isArray(trace) ? (trace as TraceStep[]) : [],
+    traceTotals,
+    answer: { text },
+    demo: false,
+  };
 }
 
 /**
@@ -118,7 +135,7 @@ export async function askAgent(
     mockMode,
     { trace: [], answer: { text: "" } },
   );
-  if (mocked) return mocked.then((reply) => ({ ...reply, demo: false }));
+  if (mocked) return mocked.then((reply) => ({ ...reply, traceTotals: null, demo: false }));
 
   if (API_URL && question.trim()) {
     try {
@@ -136,8 +153,15 @@ export async function askAgent(
     }
   }
   const eventId = insight?.insight.event?.event_id;
+  const recorded = matchedInsightTrace(eventId);
   return {
-    trace: traceMatchesEvent(eventId) ? chatStepsFromInsightTrace() : [],
+    trace: recorded ? chatStepsFromInsightTrace() : [],
+    traceTotals: recorded
+      ? {
+          totalDurationMs: recorded.total_duration_ms,
+          totalCostRub: recorded.total_cost_rub,
+        }
+      : null,
     answer: { text: buildDemoAnswer(insight, question) },
     demo: true,
   };

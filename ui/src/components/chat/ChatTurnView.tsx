@@ -1,10 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/states/ErrorState";
-import { getDisplaySteps } from "@/lib/agent-trace";
+import { getDisplaySteps, getStepLabel } from "@/lib/agent-trace";
 import { AGENT_TRACE_PENDING } from "@/demo/demo-reply";
 import { getTurnPhase, type ChatTurn } from "@/lib/use-agent-chat";
 import type { Source } from "@/types/insight";
-import { AgentTrace } from "./AgentTrace";
+import { TracePlayback, type TracePlayStep } from "@/components/trace/TracePlayback";
 import { AnswerText } from "./AnswerText";
 
 interface ChatTurnViewProps {
@@ -31,6 +31,15 @@ function TurnSkeleton() {
 export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
   const phase = getTurnPhase(turn);
   const steps = getDisplaySteps(turn.trace);
+  const playSteps: TracePlayStep[] = steps.map((step, index) => ({
+    index,
+    label: step.label_ru || getStepLabel(step),
+    summary: step.summary,
+    durationMs: step.duration_ms,
+    resultStatus: step.result_status,
+    tools: step.tools_called,
+    model: typeof step.llm_usage?.model === "string" ? step.llm_usage.model : undefined,
+  }));
   const showAnswer = turn.answer && (phase === "typing" || phase === "finished");
 
   return (
@@ -46,7 +55,16 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
         <ErrorState message="Не удалось получить ответ агента." onRetry={onRetry} />
       ) : null}
 
-      <AgentTrace steps={steps} doneCount={turn.doneCount} />
+      {playSteps.length > 0 ? (
+        <TracePlayback
+          steps={playSteps}
+          runKey={`chat-${turn.id}`}
+          title="Шаги агента"
+          variant="compact"
+          totalDurationMs={turn.traceTotals?.totalDurationMs}
+          totalCostRub={turn.traceTotals?.totalCostRub}
+        />
+      ) : null}
       {turn.demo && steps.length === 0 && phase !== "loading" && phase !== "error" ? (
         <AgentNote>{AGENT_TRACE_PENDING}</AgentNote>
       ) : null}
