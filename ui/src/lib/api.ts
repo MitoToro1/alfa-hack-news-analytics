@@ -2,9 +2,13 @@
 // Если NEXT_PUBLIC_API_URL пустой — отдаём моки из /ui/mocks.
 
 import { mockClients, mockDetail, mockFeed, type ClientInfo } from "../mocks/registry";
-import traceMock from "../../mocks/trace.json";
-import insightTraceMock from "../mocks/mok_trace_001.json";
-import answerMock from "../../mocks/answer.json";
+import {
+  AGENT_TRACE_PENDING,
+  buildDemoAnswer,
+  chatStepsFromInsightTrace,
+  matchedInsightTrace,
+  traceMatchesEvent,
+} from "../demo/demo-reply";
 import type { InsightCard, InsightDetail, InsightTrace, TraceStep } from "@/types/insight";
 import { applyMockMode, type MockMode } from "./mock-mode";
 import type { AgentAnswer } from "./types";
@@ -101,13 +105,14 @@ function parseChatReply(body: unknown): AgentReply | null {
 
 /**
  * POST {API_URL}/api/chat { insight_id, question } -> { answer }.
- * Если адрес не задан или запрос не удался — возвращаем демо-ответ из мока
+ * Если адрес не задан или запрос не удался — демо-ответ из текущего инсайта
  * с demo: true (интерфейс покажет «Агент сейчас недоступен»).
  */
 export async function askAgent(
   question: string,
   insightId: string | undefined,
   mockMode: MockMode | null = null,
+  insight: InsightDetail | null = null,
 ): Promise<AgentReply> {
   const mocked = applyMockMode<{ trace: TraceStep[]; answer: AgentAnswer }>(
     mockMode,
@@ -130,14 +135,27 @@ export async function askAgent(
       // сеть недоступна — ниже отдадим демо-ответ
     }
   }
-  return { trace: traceMock as TraceStep[], answer: answerMock as AgentAnswer, demo: true };
+  const eventId = insight?.insight.event?.event_id;
+  return {
+    trace: traceMatchesEvent(eventId) ? chatStepsFromInsightTrace() : [],
+    answer: { text: buildDemoAnswer(insight, question) },
+    demo: true,
+  };
 }
 
+export { AGENT_TRACE_PENDING };
+
 /**
- * След одного прогона агента (mok_trace_001.json).
- * Эндпоинта в контракте нет: на моках отдаём файл, при живом API — ничего.
+ * След прогона (mok_trace_001.json) — только для новости, чей event_id
+ * записан в трейсе. Эндпоинта нет: при живом API не показываем ничего.
  */
-export function getInsightTrace(): InsightTrace | null {
+export function getInsightTrace(eventId: string | undefined): InsightTrace | null {
   if (API_URL) return null;
-  return insightTraceMock as InsightTrace;
+  return matchedInsightTrace(eventId);
+}
+
+/** Заглушка вместо следа: только на моках и только если трейс про другую новость. */
+export function isInsightTracePending(eventId: string | undefined): boolean {
+  if (API_URL) return false;
+  return !traceMatchesEvent(eventId);
 }

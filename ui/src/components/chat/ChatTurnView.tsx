@@ -1,6 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/states/ErrorState";
 import { getDisplaySteps } from "@/lib/agent-trace";
+import { AGENT_TRACE_PENDING } from "@/demo/demo-reply";
 import { getTurnPhase, type ChatTurn } from "@/lib/use-agent-chat";
 import type { Source } from "@/types/insight";
 import { AgentTrace } from "./AgentTrace";
@@ -46,6 +47,9 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
       ) : null}
 
       <AgentTrace steps={steps} doneCount={turn.doneCount} />
+      {turn.demo && steps.length === 0 && phase !== "loading" && phase !== "error" ? (
+        <AgentNote>{AGENT_TRACE_PENDING}</AgentNote>
+      ) : null}
 
       {phase === "failed" ? (
         <AgentNote>Ответ не подготовлен: анализ прервался.</AgentNote>
@@ -61,11 +65,13 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
               Агент сейчас недоступен. Ниже демо-ответ, он не относится к вашему вопросу.
             </p>
           ) : null}
-          <AnswerText
-            text={turn.answer.text}
-            typedUnits={turn.typedUnits}
-            sources={sources}
-          />
+          <div className="whitespace-pre-line">
+            <AnswerText
+              text={turn.answer.text}
+              typedUnits={turn.typedUnits}
+              sources={sources}
+            />
+          </div>
         </div>
       ) : null}
     </div>

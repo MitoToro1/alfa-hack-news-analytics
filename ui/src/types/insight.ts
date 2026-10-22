@@ -16,6 +16,8 @@ export type AgentState =
 
 export interface TraceStep {
   state: AgentState;
+  /** Подпись из mok_trace, если шаг взят оттуда. Иначе чат берёт свою. */
+  label_ru?: string;
   started_at: string;                    // ISO
   duration_ms: number;
   summary: string;                       // что сделал агент на этом шаге

@@ -46,7 +46,7 @@ export function AgentStepRow({ step, running }: AgentStepRowProps) {
               failed && "text-destructive",
             )}
           >
-            {getStepLabel(step)}
+            {step.label_ru || getStepLabel(step)}
             {running ? "…" : ""}
           </span>
           {!running ? (

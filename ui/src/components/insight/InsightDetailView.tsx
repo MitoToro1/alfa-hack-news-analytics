@@ -1,5 +1,5 @@
 import { FeedbackButtons } from "@/components/feedback/FeedbackButtons";
-import { getInsightTrace } from "@/lib/api";
+import { getInsightTrace, isInsightTracePending } from "@/lib/api";
 import type { InsightDetail } from "@/types/insight";
 import { ActionsBlock } from "./ActionsBlock";
 import { AiSummaryBlock } from "./AiSummaryBlock";
@@ -92,7 +92,10 @@ export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps
 
       <div className="@3xl:col-span-2 flex min-w-0 flex-col gap-3">
         <InsightSources sources={sources} />
-        <InsightTraceBlock trace={getInsightTrace()} />
+        <InsightTraceBlock
+          trace={getInsightTrace(event.event_id)}
+          pending={isInsightTracePending(event.event_id)}
+        />
       </div>
     </div>
   );

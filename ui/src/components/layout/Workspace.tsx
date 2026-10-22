@@ -106,9 +106,8 @@ export function Workspace({
       [clientId, detailId, mockMode],
     ),
   );
-  const agentChat = useAgentChat(mockMode, detailId);
-
   const detailData = detail.state.status === "ok" ? detail.state.data : null;
+  const agentChat = useAgentChat(mockMode, detailId, detailData);
   // Имя компании берём из client_context разбора; пока его нет — из списка клиентов.
   const loadedName = detailData?.insight.client_context.company_name;
   const loadedClient = detailData?.insight.client_context.client_id;

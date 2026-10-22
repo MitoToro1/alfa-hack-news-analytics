@@ -1,3 +1,4 @@
+import { AGENT_TRACE_PENDING } from "@/demo/demo-reply";
 import type { InsightTrace } from "@/types/insight";
 
 function formatSeconds(ms: number): string {
@@ -10,8 +11,22 @@ function formatRub(value: number): string {
   return `${(Number(value) || 0).toLocaleString("ru-RU", { maximumFractionDigits: 4 })} ₽`;
 }
 
-/** Сворачиваемый след прогона. Пустой llm_usage не показываем. */
-export function InsightTraceBlock({ trace }: { trace: InsightTrace | null }) {
+/** Сворачиваемый след прогона. Нет трейса для этой новости — короткая заглушка. */
+export function InsightTraceBlock({
+  trace,
+  pending = false,
+}: {
+  trace: InsightTrace | null;
+  pending?: boolean;
+}) {
+  if (!trace && pending) {
+    return (
+      <section className="rounded-card bg-card p-5">
+        <h2 className="text-base font-semibold">Как агент пришёл к выводу</h2>
+        <p className="mt-3 text-sm text-muted-foreground">{AGENT_TRACE_PENDING}</p>
+      </section>
+    );
+  }
   if (!trace) return null;
   const steps = [...(trace.steps ?? [])].sort((a, b) => a.index - b.index);
 

@@ -10,7 +10,7 @@ import {
 } from "@/lib/agent-trace";
 import { answerLength, tokenizeAnswer } from "@/lib/answer-text";
 import type { AgentAnswer } from "@/lib/types";
-import type { TraceStep } from "@/types/insight";
+import type { InsightDetail, TraceStep } from "@/types/insight";
 
 export interface ChatTurn {
   id: number;
@@ -50,7 +50,11 @@ export function getTurnPhase(turn: ChatTurn): TurnPhase {
  */
 export type ChatIdle = "loading" | "error" | "ready";
 
-export function useAgentChat(mockMode: MockMode | null = null, insightId?: string) {
+export function useAgentChat(
+  mockMode: MockMode | null = null,
+  insightId?: string,
+  insight: InsightDetail | null = null,
+) {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [idle, setIdle] = useState<ChatIdle>(() =>
     mockMode === "loading" ? "loading" : mockMode === "error" ? "error" : "ready",
@@ -88,13 +92,13 @@ export function useAgentChat(mockMode: MockMode | null = null, insightId?: strin
           typedUnits: 0,
         },
       ]);
-      askAgent(text, insightId, mockMode)
+      askAgent(text, insightId, mockMode, insight)
         .then(({ trace, answer, demo }) =>
           updateTurn(id, (t) => ({ ...t, loading: false, trace, answer, demo })),
         )
         .catch(() => updateTurn(id, (t) => ({ ...t, loading: false, error: true })));
     },
-    [busy, mockMode, insightId, updateTurn],
+    [busy, mockMode, insightId, insight, updateTurn],
   );
 
   const turnsRef = useRef(turns);
@@ -116,7 +120,7 @@ export function useAgentChat(mockMode: MockMode | null = null, insightId?: strin
         doneCount: 0,
         typedUnits: 0,
       }));
-      askAgent(last.question, insightId, mockMode)
+      askAgent(last.question, insightId, mockMode, insight)
         .then(({ trace, answer, demo }) =>
           updateTurn(last.id, (t) => ({ ...t, loading: false, trace, answer, demo })),
         )
@@ -125,10 +129,10 @@ export function useAgentChat(mockMode: MockMode | null = null, insightId?: strin
     }
     if (turnsRef.current.length > 0 || busy) return;
     setIdle("loading");
-    askAgent("", insightId, mockMode)
+    askAgent("", insightId, mockMode, insight)
       .then(() => setIdle("ready"))
       .catch(() => setIdle("error"));
-  }, [busy, mockMode, insightId, updateTurn]);
+  }, [busy, mockMode, insightId, insight, updateTurn]);
 
   // Двигаем анимацию последнего хода: следующий шаг или следующая порция текста.
   useEffect(() => {
