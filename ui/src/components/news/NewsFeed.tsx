@@ -13,6 +13,8 @@ interface NewsFeedProps {
   state: AsyncState<InsightCard[]>;
   /** Название компании из client_context; пока неизвестно — общий заголовок. */
   companyName?: string;
+  /** Выбранный клиент: по нему сохраняется оценка карточек. */
+  clientId?: string;
   onSelect: (insightId: string) => void;
   onRetry: () => void;
 }
@@ -39,7 +41,7 @@ function Message({ children }: { children: string }) {
   return <p className="rounded-card bg-card p-6 text-sm text-muted-foreground">{children}</p>;
 }
 
-export function NewsFeed({ state, companyName, onSelect, onRetry }: NewsFeedProps) {
+export function NewsFeed({ state, companyName, clientId, onSelect, onRetry }: NewsFeedProps) {
   const [filter, setFilter] = useState<FeedFilter>("all");
 
   let body;
@@ -64,7 +66,7 @@ export function NewsFeed({ state, companyName, onSelect, onRetry }: NewsFeedProp
         <ul className={GRID}>
           {visible.map((item) => (
             <li key={item.insight_id}>
-              <NewsCard item={item} onSelect={onSelect} />
+              <NewsCard item={item} clientId={clientId} onSelect={onSelect} />
             </li>
           ))}
         </ul>

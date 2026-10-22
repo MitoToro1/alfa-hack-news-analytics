@@ -2,13 +2,22 @@ import type { InsightDetail } from "@/types/insight";
 
 type BankPerspective = InsightDetail["insight"]["bank_perspective"];
 
-/** Позиция Альфа-Банка (синий блок). Если бэк прислал null — блок скрываем целиком. */
+/**
+ * Позиция Альфа-Банка (синий блок). Если бэк прислал null — серый блок
+ * «Позиции банка по этой новости нет»: это не ошибка.
+ */
 export function BankPerspectiveBlock({
   bankPerspective,
 }: {
   bankPerspective: BankPerspective | undefined;
 }) {
-  if (!bankPerspective) return null;
+  if (!bankPerspective) {
+    return (
+      <section className="rounded-card border border-border bg-muted px-5 py-4 text-sm text-muted-foreground">
+        Позиции банка по этой новости нет
+      </section>
+    );
+  }
   return (
     <section className="rounded-card bg-bank-soft px-5 py-4 text-sm">
       <p>

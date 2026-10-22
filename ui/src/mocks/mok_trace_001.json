@@ -1,119 +1,119 @@
 {
-  "schema_version": "1.0.0",
-  "total_duration_ms": 34621,
-  "total_cost_rub": 1.3842,
-  "steps": [
-    {
-      "index": 0,
-      "state": "load_news",
-      "label_ru": "Загрузка новости",
-      "icon": "inbox",
-      "started_at": "2026-09-11T10:00:00Z",
-      "duration_ms": 3,
-      "summary": "news:news_001",
-      "result_status": "ok",
-      "tools_called": ["get_news_by_id"],
-      "llm_usage": {}
-    },
-    {
-      "index": 1,
-      "state": "plan",
-      "label_ru": "Планирование анализа",
-      "icon": "compass",
-      "started_at": "2026-09-11T10:00:01Z",
-      "duration_ms": 6080,
-      "summary": "plan:3 steps",
-      "result_status": "ok",
-      "tools_called": [],
-      "llm_usage": {
-        "model": "google/gemma-4-26b-a4b-it",
-        "purpose": "plan",
-        "input_tokens": 412,
-        "output_tokens": 180,
-        "cost_rub": 0.0386,
-        "attempt": 1
+    "schema_version": "1.0.0",
+    "total_duration_ms": 34621,
+    "total_cost_rub": 1.3842,
+    "steps": [
+      {
+        "index": 0,
+        "state": "load_news",
+        "label_ru": "Загрузка новости",
+        "icon": "inbox",
+        "started_at": "2026-09-11T10:00:00Z",
+        "duration_ms": 3,
+        "summary": "news:news_001",
+        "result_status": "ok",
+        "tools_called": ["get_news_by_id"],
+        "llm_usage": {}
+      },
+      {
+        "index": 1,
+        "state": "plan",
+        "label_ru": "Планирование анализа",
+        "icon": "compass",
+        "started_at": "2026-09-11T10:00:01Z",
+        "duration_ms": 6080,
+        "summary": "plan:3 steps",
+        "result_status": "ok",
+        "tools_called": [],
+        "llm_usage": {
+          "model": "google/gemma-4-26b-a4b-it",
+          "purpose": "plan",
+          "input_tokens": 412,
+          "output_tokens": 180,
+          "cost_rub": 0.0386,
+          "attempt": 1
+        }
+      },
+      {
+        "index": 2,
+        "state": "fetch_profile",
+        "label_ru": "Загрузка профиля клиента",
+        "icon": "building",
+        "started_at": "2026-09-11T10:00:07Z",
+        "duration_ms": 8,
+        "summary": "profile+3 cps",
+        "result_status": "ok",
+        "tools_called": ["get_company_profile", "get_counterparties"],
+        "llm_usage": {}
+      },
+      {
+        "index": 3,
+        "state": "fetch_analytics",
+        "label_ru": "Поиск аналитики Альфа-Банка",
+        "icon": "library",
+        "started_at": "2026-09-11T10:00:07Z",
+        "duration_ms": 6,
+        "summary": "analytics:2",
+        "result_status": "ok",
+        "tools_called": ["search_alfa_analytics"],
+        "llm_usage": {}
+      },
+      {
+        "index": 4,
+        "state": "rank",
+        "label_ru": "Оценка релевантности",
+        "icon": "scales",
+        "started_at": "2026-09-11T10:00:08Z",
+        "duration_ms": 4230,
+        "summary": "score=0.95",
+        "result_status": "ok",
+        "tools_called": [],
+        "llm_usage": {
+          "model": "google/gemma-4-26b-a4b-it",
+          "purpose": "rank",
+          "input_tokens": 680,
+          "output_tokens": 120,
+          "cost_rub": 0.0364,
+          "attempt": 1
+        }
+      },
+      {
+        "index": 5,
+        "state": "interpret",
+        "label_ru": "Формирование инсайта",
+        "icon": "brain",
+        "started_at": "2026-09-11T10:00:12Z",
+        "duration_ms": 17210,
+        "summary": "status=ok",
+        "result_status": "ok",
+        "tools_called": [],
+        "llm_usage": {
+          "model": "deepseek/deepseek-v4.1-flash",
+          "purpose": "interpret",
+          "input_tokens": 3200,
+          "output_tokens": 1800,
+          "cost_rub": 1.0200,
+          "attempt": 1
+        }
+      },
+      {
+        "index": 6,
+        "state": "critic",
+        "label_ru": "Самопроверка",
+        "icon": "search-check",
+        "started_at": "2026-09-11T10:00:29Z",
+        "duration_ms": 1660,
+        "summary": "ok=True",
+        "result_status": "ok",
+        "tools_called": [],
+        "llm_usage": {
+          "model": "google/gemma-4-26b-a4b-it",
+          "purpose": "critic",
+          "input_tokens": 2400,
+          "output_tokens": 40,
+          "cost_rub": 0.1240,
+          "attempt": 1
+        }
       }
-    },
-    {
-      "index": 2,
-      "state": "fetch_profile",
-      "label_ru": "Загрузка профиля клиента",
-      "icon": "building",
-      "started_at": "2026-09-11T10:00:07Z",
-      "duration_ms": 8,
-      "summary": "profile+3 cps",
-      "result_status": "ok",
-      "tools_called": ["get_company_profile", "get_counterparties"],
-      "llm_usage": {}
-    },
-    {
-      "index": 3,
-      "state": "fetch_analytics",
-      "label_ru": "Поиск аналитики Альфа-Банка",
-      "icon": "library",
-      "started_at": "2026-09-11T10:00:07Z",
-      "duration_ms": 6,
-      "summary": "analytics:2",
-      "result_status": "ok",
-      "tools_called": ["search_alfa_analytics"],
-      "llm_usage": {}
-    },
-    {
-      "index": 4,
-      "state": "rank",
-      "label_ru": "Оценка релевантности",
-      "icon": "scales",
-      "started_at": "2026-09-11T10:00:08Z",
-      "duration_ms": 4230,
-      "summary": "score=0.95",
-      "result_status": "ok",
-      "tools_called": [],
-      "llm_usage": {
-        "model": "google/gemma-4-26b-a4b-it",
-        "purpose": "rank",
-        "input_tokens": 680,
-        "output_tokens": 120,
-        "cost_rub": 0.0364,
-        "attempt": 1
-      }
-    },
-    {
-      "index": 5,
-      "state": "interpret",
-      "label_ru": "Формирование инсайта",
-      "icon": "brain",
-      "started_at": "2026-09-11T10:00:12Z",
-      "duration_ms": 17210,
-      "summary": "status=ok",
-      "result_status": "ok",
-      "tools_called": [],
-      "llm_usage": {
-        "model": "deepseek/deepseek-v4.1-flash",
-        "purpose": "interpret",
-        "input_tokens": 3200,
-        "output_tokens": 1800,
-        "cost_rub": 1.0200,
-        "attempt": 1
-      }
-    },
-    {
-      "index": 6,
-      "state": "critic",
-      "label_ru": "Самопроверка",
-      "icon": "search-check",
-      "started_at": "2026-09-11T10:00:29Z",
-      "duration_ms": 1660,
-      "summary": "ok=True",
-      "result_status": "ok",
-      "tools_called": [],
-      "llm_usage": {
-        "model": "google/gemma-4-26b-a4b-it",
-        "purpose": "critic",
-        "input_tokens": 2400,
-        "output_tokens": 40,
-        "cost_rub": 0.1240,
-        "attempt": 1
-      }
-    }
-  ]
-}
+    ]
+  }

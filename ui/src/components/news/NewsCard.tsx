@@ -1,10 +1,14 @@
 import { FeedbackButtons } from "@/components/feedback/FeedbackButtons";
+import { ImpactCompact } from "@/components/insight/ImpactCompact";
+import { MatchedBadge } from "@/components/insight/MatchedBadge";
 import { getKinds } from "@/lib/insight-kind";
 import type { InsightCard } from "@/types/insight";
 import { KindLabel } from "./KindLabel";
 
 interface NewsCardProps {
   item: InsightCard;
+  /** Выбранный клиент; без него оценка хранится под ключом default. */
+  clientId?: string;
   onSelect: (insightId: string) => void;
 }
 
@@ -19,7 +23,7 @@ function formatDate(iso: string): string {
   return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
 }
 
-export function NewsCard({ item, onSelect }: NewsCardProps) {
+export function NewsCard({ item, clientId, onSelect }: NewsCardProps) {
   const kinds = getKinds(item);
   const source = [SOURCE_LABELS[item.source_type] ?? item.source_type, formatDate(item.published_at)]
     .filter(Boolean)
@@ -50,9 +54,16 @@ export function NewsCard({ item, onSelect }: NewsCardProps) {
         <p className="line-clamp-3 text-sm text-muted-foreground">{item.preview}</p>
       ) : null}
 
+      <ImpactCompact impact={item.impact} />
+      <MatchedBadge codes={item.matched_features} />
+
       <p className="text-xs text-muted-foreground">{source}</p>
 
-      <FeedbackButtons className="relative z-10 mt-auto pt-1" />
+      <FeedbackButtons
+        className="relative z-10 mt-auto pt-1"
+        insightId={item.insight_id}
+        clientId={clientId}
+      />
     </article>
   );
 }

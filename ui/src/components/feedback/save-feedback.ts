@@ -26,8 +26,9 @@ interface StoredFeedback {
 
 const listeners = new Set<() => void>();
 
+/** Без client_id оценка лежит под `feedback:default:<insight_id>`. */
 function storageKey(insightId: string, clientId?: string): string {
-  return clientId ? `feedback:${clientId}:${insightId}` : `feedback:${insightId}`;
+  return `feedback:${clientId || "default"}:${insightId}`;
 }
 
 function emit(): void {
@@ -45,11 +46,15 @@ export function subscribeFeedback(listener: () => void): () => void {
   };
 }
 
-/** Сырая строка из localStorage. Пустая строка — выбора нет. На сервере не вызывается. */
+/**
+ * Сырая строка из localStorage. Сначала ключ с client_id, потом default —
+ * так лента и инсайт видят один и тот же выбор. Пустая строка — выбора нет.
+ */
 export function feedbackSnapshot(insightId?: string, clientId?: string): string {
   if (!insightId || typeof window === "undefined") return "";
   try {
-    return localStorage.getItem(storageKey(insightId, clientId)) ?? "";
+    const own = clientId ? localStorage.getItem(storageKey(insightId, clientId)) : null;
+    return own ?? localStorage.getItem(storageKey(insightId)) ?? "";
   } catch {
     return "";
   }
@@ -83,7 +88,9 @@ export function saveFeedback(payload: FeedbackPayload): void {
   try {
     const key = storageKey(payload.insightId, payload.clientId);
     if (!payload.vote) {
+      // Снимаем и default, иначе старая оценка вернулась бы через запасной ключ.
       localStorage.removeItem(key);
+      localStorage.removeItem(storageKey(payload.insightId));
     } else {
       const stored: StoredFeedback = {
         vote: payload.vote,

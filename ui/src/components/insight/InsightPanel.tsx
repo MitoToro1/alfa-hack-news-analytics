@@ -38,7 +38,7 @@ function Message({ children }: { children: string }) {
 export function InsightPanel({ selected, companyName, state, onRetry, onBack }: InsightPanelProps) {
   let body;
   if (state.status === "ok" && state.data && selected) {
-    body = <InsightDetailView detail={state.data} />;
+    body = <InsightDetailView detail={state.data} feedbackId={selected.insight_id} />;
   } else {
     let content;
     if (state.status === "loading") {

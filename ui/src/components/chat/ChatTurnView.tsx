@@ -53,7 +53,14 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
 
       {showAnswer && turn.answer ? (
         <div className="min-w-0 animate-in break-words rounded-lg bg-ai-soft px-3 py-2 text-sm duration-300 fade-in motion-reduce:animate-none">
-          <div className="mb-1 text-xs font-medium text-ai">Агент · AI</div>
+          <div className="mb-1 text-xs font-medium text-ai">
+            Агент · AI{turn.demo ? " · демо" : ""}
+          </div>
+          {turn.demo ? (
+            <p className="mb-1 text-xs text-muted-foreground">
+              Агент сейчас недоступен. Ниже демо-ответ, он не относится к вашему вопросу.
+            </p>
+          ) : null}
           <AnswerText
             text={turn.answer.text}
             typedUnits={turn.typedUnits}

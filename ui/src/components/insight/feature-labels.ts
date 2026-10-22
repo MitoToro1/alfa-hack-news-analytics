@@ -1,15 +1,15 @@
-// Коды признаков компании из контракта бэка → короткий текст для чипов «Совпало».
+// Коды признаков компании из контракта бэка → короткий текст для «Совпало».
 // Неизвестный код показываем как есть.
 
 const FEATURE_LABELS: Record<string, string> = {
-  CL_PRODUCT_LOA_MARK: "Кредит",
-  CL_PRODUCT_LEA_MARK: "Лизинг",
-  CL_PRODUCT_DEP_MARK: "Депозит",
+  CL_PRODUCT_LOA_MARK: "кредит",
+  CL_PRODUCT_LEA_MARK: "лизинг",
+  CL_PRODUCT_DEP_MARK: "депозит",
   CL_PRODUCT_RKO_MARK: "РКО",
-  CL_PRODUCT_GAR_MARK: "Банковские гарантии",
-  CL_PRODUCT_ZPP_MARK: "Зарплатный проект",
-  FTS_FLAG: "ВЭД",
-  FACTORING_MARK: "Факторинг",
+  CL_PRODUCT_GAR_MARK: "гарантии",
+  CL_PRODUCT_ZPP_MARK: "зарплатный проект",
+  FTS_FLAG: "ВЭД/ФТС",
+  FACTORING_MARK: "факторинг",
 };
 
 export function featureLabel(code: string): string {

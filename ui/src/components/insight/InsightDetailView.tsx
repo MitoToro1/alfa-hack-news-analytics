@@ -4,7 +4,10 @@ import type { InsightDetail } from "@/types/insight";
 import { ActionsBlock } from "./ActionsBlock";
 import { AiSummaryBlock } from "./AiSummaryBlock";
 import { BankPerspectiveBlock } from "./BankPerspectiveBlock";
+import { ClaimLegend } from "./ClaimLegend";
 import { ClientBasisBlock } from "./ClientBasisBlock";
+import { ImpactBlock } from "./ImpactBlock";
+import { ImpactChain } from "./ImpactChain";
 import { InsightHeader } from "./InsightHeader";
 import { InsightSection } from "./InsightSection";
 import { InsightSources } from "./InsightSources";
@@ -13,7 +16,13 @@ import { MatchedFeatures } from "./MatchedFeatures";
 import { SectionList } from "./SectionList";
 import { WhatHappenedBlock } from "./WhatHappenedBlock";
 
-export function InsightDetailView({ detail }: { detail: InsightDetail }) {
+interface InsightDetailViewProps {
+  detail: InsightDetail;
+  /** Ключ новости из адреса: по нему лента и инсайт хранят одну и ту же оценку. */
+  feedbackId?: string;
+}
+
+export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps) {
   const { insight } = detail;
   const { event, relevance, interpretation, client_context: client } = insight;
   const sources = insight.sources ?? [];
@@ -22,23 +31,20 @@ export function InsightDetailView({ detail }: { detail: InsightDetail }) {
   return (
     <div className="grid items-start gap-3 @3xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col gap-3">
-        <InsightHeader title={event.title} companyName={client.company_name} />
-
-        {detail.status !== "ok" || warnings.length > 0 ? (
+        {warnings.length > 0 || detail.status === "error" ? (
           <div
             role="status"
-            className="rounded-card border border-importance-medium/50 bg-importance-medium/10 p-4 text-sm"
+            className="flex flex-col gap-1 rounded-card border border-importance-medium/50 bg-importance-medium/10 p-4 text-sm"
           >
-            {detail.status === "partial"
-              ? "Разбор получен не полностью."
-              : detail.status === "error"
-                ? "При подготовке разбора возникла ошибка."
-                : null}
+            {detail.status === "error" ? <p>При подготовке разбора возникла ошибка.</p> : null}
             {warnings.map((w, i) => (
               <p key={i}>{w}</p>
             ))}
           </div>
         ) : null}
+
+        <InsightHeader title={event.title} companyName={client.company_name} />
+        <ClaimLegend />
 
         <WhatHappenedBlock insight={insight} />
 
@@ -57,6 +63,8 @@ export function InsightDetailView({ detail }: { detail: InsightDetail }) {
 
         <AiSummaryBlock aiSummary={insight.ai_summary} />
 
+        <ImpactChain steps={insight.impact_chain} />
+
         <div className="grid gap-3 @xl:grid-cols-2">
           <InsightSection title="Риски">
             <SectionList items={interpretation.risks} sources={sources} />
@@ -68,12 +76,13 @@ export function InsightDetailView({ detail }: { detail: InsightDetail }) {
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
+        <ImpactBlock impact={insight.impact} />
         <ClientBasisBlock client={client} />
         <ActionsBlock actions={interpretation.actions} sources={sources} />
         <FeedbackButtons
           surface="page"
           className="px-1"
-          insightId={insight.insight_id}
+          insightId={feedbackId ?? insight.insight_id}
           clientId={client.client_id}
         />
         <p className="px-1 text-xs text-muted-foreground">

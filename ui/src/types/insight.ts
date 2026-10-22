@@ -29,7 +29,7 @@ export interface Source {
   type: SourceType;
   title: string;
   url: string | null;
-  published_at?: string;    // ISO
+  published_at?: string | null; // ISO; у источников без даты приходит null
   snippet?: string;         // кусок текста для подсветки
 }
 
@@ -37,6 +37,23 @@ export interface Section {
   text: string;
   claim_type: ClaimType;    // для цветовой метки на карточке
   citations: string[];      // -> Source.id
+}
+
+/** Денежная оценка влияния. amount_rub = null, пока не хватает данных клиента. */
+export interface Impact {
+  amount_rub: number | null;
+  period: string;                       // "квартал", "год"
+  type: "risk" | "opportunity" | "neutral";
+  formula: string;
+  needs_data: boolean;
+  data_required_hint?: string | null;   // что запросить у клиента
+}
+
+/** Шаг цепочки «событие → компания → эффект». */
+export interface ImpactStep {
+  step: number;
+  title: string;
+  description: string;
 }
 
 export interface InsightCard {
@@ -49,6 +66,8 @@ export interface InsightCard {
   risks_count: number;
   opportunities_count: number;
   preview: string;          // 1–2 предложения для карточки ленты
+  impact?: Impact;                  // поля может не быть
+  matched_features?: string[];      // поля может не быть
 }
 
 export interface InsightDetail {
@@ -78,6 +97,8 @@ export interface InsightDetail {
       reasoning: string;            // "почему это важно для компании"
       matched_features?: string[];  // коды признаков; поля может не быть
     };
+    impact?: Impact;                // поля может не быть -> блок скрываем
+    impact_chain?: ImpactStep[];    // поля может не быть -> карту скрываем
     interpretation: {
       why_it_matters: Section;
       risks: Section[];
@@ -86,8 +107,8 @@ export interface InsightDetail {
     };
     bank_perspective: {
       analysis: string;
-      source_url?: string;
-    } | null;                       // null -> на фронте скрываем блок
+      source_url?: string | null;
+    } | null;                       // null -> серый блок «Позиции банка нет»
     ai_summary: {
       text: string;
       model: string;                // "deepseek-v4.1-flash"

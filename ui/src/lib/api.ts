@@ -1,9 +1,7 @@
 // Единственное место, где фронт получает данные.
 // Если NEXT_PUBLIC_API_URL пустой — отдаём моки из /ui/mocks.
 
-import feedMock from "../../mocks/api-feed.json";
-import insightMock from "../../mocks/api-insight.json";
-import insight002Mock from "../mocks/mok_kartochki_002.json";
+import { mockClients, mockDetail, mockFeed, type ClientInfo } from "../mocks/registry";
 import traceMock from "../../mocks/trace.json";
 import insightTraceMock from "../mocks/mok_trace_001.json";
 import answerMock from "../../mocks/answer.json";
@@ -13,7 +11,7 @@ import type { AgentAnswer } from "./types";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 
-/** Клиент по умолчанию, пока на фронте нет выбора клиента. */
+/** Клиент по умолчанию, пока выбор не задан в адресе или localStorage. */
 export const DEFAULT_CLIENT_ID = "SYN_1";
 
 async function fetchJson(path: string): Promise<Response> {
@@ -29,7 +27,7 @@ export async function getInsights(
   if (!API_URL) {
     const mocked = applyMockMode<InsightCard[]>(mockMode, []);
     if (mocked) return mocked;
-    items = feedMock;
+    items = mockFeed(clientId);
   } else {
     const res = await fetchJson(
       `/api/insights?client_id=${encodeURIComponent(clientId)}`,
@@ -57,8 +55,7 @@ export async function getInsight(
     const mocked = applyMockMode<InsightDetail | null>(mockMode, null);
     if (mocked) return mocked;
     if (!newsId) return null;
-    const mocks = [insightMock, insight002Mock] as InsightDetail[];
-    detail = mocks.find((item) => item.insight?.insight_id === newsId) ?? null;
+    detail = mockDetail(clientId, newsId);
   } else {
     if (!newsId) return null;
     const res = await fetchJson(
@@ -73,23 +70,67 @@ export async function getInsight(
 }
 
 /**
- * Вопрос агенту: trace шагов + ответ.
- * Пока только моки: эндпоинта чата в контракте нет. Когда он появится,
- * заменить тело функции (в идеале — стрим шагов по SSE).
+ * Клиенты для переключателя. Эндпоинта списка клиентов в контракте нет:
+ * на моках берём имена из client_context, при живом API показываем id.
+ */
+export function getClients(): ClientInfo[] {
+  if (!API_URL) return mockClients();
+  return mockClients().map((c) => ({ client_id: c.client_id, company_name: c.client_id }));
+}
+
+export interface AgentReply {
+  trace: TraceStep[];
+  answer: AgentAnswer;
+  /** true — ответ взят из демо-мока, потому что агент недоступен. */
+  demo: boolean;
+}
+
+/** Ответ бэка: берём только answer (строка или { text }) и, если есть, trace. */
+function parseChatReply(body: unknown): AgentReply | null {
+  if (!body || typeof body !== "object") return null;
+  const { answer, trace } = body as { answer?: unknown; trace?: unknown };
+  const text =
+    typeof answer === "string"
+      ? answer
+      : answer && typeof answer === "object" && typeof (answer as { text?: unknown }).text === "string"
+        ? (answer as { text: string }).text
+        : null;
+  if (!text) return null;
+  return { trace: Array.isArray(trace) ? (trace as TraceStep[]) : [], answer: { text }, demo: false };
+}
+
+/**
+ * POST {API_URL}/api/chat { insight_id, question } -> { answer }.
+ * Если адрес не задан или запрос не удался — возвращаем демо-ответ из мока
+ * с demo: true (интерфейс покажет «Агент сейчас недоступен»).
  */
 export async function askAgent(
   question: string,
+  insightId: string | undefined,
   mockMode: MockMode | null = null,
-): Promise<{ trace: TraceStep[]; answer: AgentAnswer }> {
-  void question;
-  if (!API_URL) {
-    const mocked = applyMockMode<{ trace: TraceStep[]; answer: AgentAnswer }>(
-      mockMode,
-      { trace: [], answer: { text: "" } },
-    );
-    if (mocked) return mocked;
+): Promise<AgentReply> {
+  const mocked = applyMockMode<{ trace: TraceStep[]; answer: AgentAnswer }>(
+    mockMode,
+    { trace: [], answer: { text: "" } },
+  );
+  if (mocked) return mocked.then((reply) => ({ ...reply, demo: false }));
+
+  if (API_URL && question.trim()) {
+    try {
+      const res = await fetch(`${API_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ insight_id: insightId, question }),
+      });
+      if (res.ok) {
+        const reply = parseChatReply(await res.json());
+        if (reply) return reply;
+      }
+    } catch {
+      // сеть недоступна — ниже отдадим демо-ответ
+    }
   }
-  return { trace: traceMock as TraceStep[], answer: answerMock as AgentAnswer };
+  return { trace: traceMock as TraceStep[], answer: answerMock as AgentAnswer, demo: true };
 }
 
 /**

@@ -101,8 +101,8 @@
   /* Три разных по смыслу блока инсайта: факты / позиция банка / вывод AI */
   --fact: oklch(0.45 0.09 160);
   --fact-soft: oklch(0.97 0.015 160);
-  --ai: oklch(0.4 0.12 275);
-  --ai-soft: oklch(0.97 0.015 275);
+  --ai: oklch(0.45 0.18 300);
+  --ai-soft: oklch(0.96 0.025 300);
   /* Метки важности */
   --importance-high: var(--alfa-red);
   --importance-medium: oklch(0.72 0.15 70);
