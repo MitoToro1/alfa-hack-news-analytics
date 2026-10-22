@@ -320,6 +320,83 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     if "insight_id" not in insight:
         insight["insight_id"] = f"ins_{ctx.client_id}_{ctx.news_id}"
 
+    # ===== 13. ФИНАЛЬНЫЙ ПРОХОД: страховка для алиасов и enum =====
+    # 13.1 event: event_id из id/news_id, source_type enum
+    ev = insight.get("event")
+    if isinstance(ev, dict):
+        if not ev.get("event_id"):
+            ev["event_id"] = ev.get("id") or ev.get("news_id") or ctx.news.news_id
+        if not ev.get("source_url"):
+            ev["source_url"] = ev.get("url") or ctx.news.url
+        st = ev.get("source_type")
+        if st in (None, "news", "external"):
+            ev["source_type"] = "external_news"
+        elif st == "bank_analytics":
+            ev["source_type"] = "alfa_analytics"
+        if not ev.get("summary"):
+            ev["summary"] = ev.get("fact") or ev.get("description") or ctx.news.summary
+        if not ev.get("key_facts"):
+            kf = [ev["fact"]] if ev.get("fact") else []
+            if not kf and ctx.news.body:
+                kf = [s.strip() for s in ctx.news.body.split(". ") if s.strip()][:3]
+            ev["key_facts"] = kf or [ev.get("summary") or ctx.news.title]
+        if not ev.get("published_at"):
+            ev["published_at"] = ctx.news.published_at.isoformat()
+
+    # 13.2 bank_perspective: text/summary -> analysis
+    bp = insight.get("bank_perspective")
+    if isinstance(bp, dict) and "analysis" not in bp:
+        src = bp.get("text") or bp.get("summary")
+        if src:
+            bp["analysis"] = src
+        else:
+            insight["bank_perspective"] = None
+
+    # 13.3 sources: дедуп по id, выкидываем фейки, нормализуем type/snippet
+    raw_sources = insight.get("sources") or []
+    cleaned = []
+    seen_ids = set()
+    for src in raw_sources:
+        if not isinstance(src, dict):
+            continue
+        sid = src.get("id")
+        if not sid:
+            continue
+        if sid in ("no_analytics", "bank_analytics_empty"):
+            continue
+        if sid in seen_ids:
+            continue
+        seen_ids.add(sid)
+        s = dict(src)
+        st = s.get("type")
+        if st == "fact":
+            s["type"] = "news"
+        elif st in ("client_profile", "client_context"):
+            s["type"] = "client_data"
+        elif st not in ("news", "bank_analytics", "client_data"):
+            s["type"] = "news"
+        if not s.get("snippet"):
+            s["snippet"] = s.get("description") or s.get("body") or ""
+        s.setdefault("title", "Источник")
+        cleaned.append(s)
+    insight["sources"] = cleaned
+
+    # 13.4 Повторная чистка citations — sources могли измениться
+    valid_ids = {s["id"] for s in cleaned}
+    def _clean_sec_final(sec):
+        if isinstance(sec, dict):
+            cits = sec.get("citations") or []
+            sec["citations"] = [c for c in cits if c in valid_ids]
+    interp = insight.get("interpretation") or {}
+    if isinstance(interp.get("why_it_matters"), dict):
+        _clean_sec_final(interp["why_it_matters"])
+    for k in ("risks", "opportunities", "actions"):
+        for item in (interp.get(k) or []):
+            _clean_sec_final(item)
+    for step in (insight.get("impact_chain") or []):
+        _clean_sec_final(step)
+    _clean_sec_final(insight.get("ai_summary"))
+
     return out
 
 
