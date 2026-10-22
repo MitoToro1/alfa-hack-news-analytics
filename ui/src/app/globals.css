@@ -157,6 +157,19 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Источник, к которому прокрутила метка [n] из чата. */
+[data-cited-source="true"] {
+  outline: 2px solid var(--alfa-red);
+  outline-offset: 2px;
+  background-color: var(--alfa-red-soft);
+}
+
+/* Рамка карточки «Инсайты недели» при клавиатурном фокусе. */
+.weekly-card:focus-visible {
+  outline: 2px solid var(--alfa-red);
+  outline-offset: -2px;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

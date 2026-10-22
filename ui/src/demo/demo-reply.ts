@@ -67,9 +67,52 @@ function citationMarks(ids: string[] | undefined, sources: Source[]): string {
   return marks.join("");
 }
 
+function relevanceWord(score: number): "высокая" | "средняя" | "низкая" {
+  if (score >= 0.8) return "высокая";
+  if (score >= 0.5) return "средняя";
+  return "низкая";
+}
+
+const SERVICE_CODE =
+  /\b(?:bank_perspective|bank_analytics|needs_data|no_analytics|data_required_hint|fts_flag|fts_country|impact\.[a-z_]+)\b/i;
+const SERVICE_CODE_ALL = new RegExp(SERVICE_CODE.source, "gi");
+
+/** Убирает из демо-текста id, коды и числовую релевантность. JSON не меняется. */
+function cleanDemoText(text: string, score: number | undefined): string {
+  let cleaned = text.replace(/\s*\((?:news|ana|ins|src|client)_[A-Za-z0-9_]+\)/g, "");
+  cleaned = cleaned.replace(/\s*\([a-z0-9_.]+\s*=\s*[^)]+\)/gi, "");
+  if (typeof score === "number" && Number.isFinite(score)) {
+    const word = relevanceWord(score);
+    cleaned = cleaned.replace(
+      /релевантно\s+(.+?)\s+на\s+0[.,]\d+/gi,
+      `релевантность ${word} для $1`,
+    );
+    cleaned = cleaned.replace(/релевантность\s+на\s+0[.,]\d+/gi, `релевантность ${word}`);
+  }
+  cleaned = cleaned
+    .split(";")
+    .filter((part) => !SERVICE_CODE.test(part))
+    .join(";");
+  cleaned = cleaned.replace(SERVICE_CODE_ALL, "");
+  cleaned = cleaned
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/[;,:]\s*$/g, "")
+    .replace(/\s+\./g, ".")
+    .trim();
+  return cleaned;
+}
+
 /** Текст утверждения и его ссылки. Точка после [n], чтобы следующая фраза не слиплась. */
-function claimSentence(text: string, ids: string[] | undefined, sources: Source[]): string {
-  const body = text.trim().replace(/[.!?…]+$/u, "");
+function claimSentence(
+  text: string,
+  ids: string[] | undefined,
+  sources: Source[],
+  score: number | undefined,
+): string {
+  const body = cleanDemoText(text, score).replace(/[.!?…]+$/u, "");
+  if (!body) return "";
   const marks = citationMarks(ids, sources);
   return marks ? `${body}. ${marks}.` : `${body}.`;
 }
@@ -99,17 +142,18 @@ export function buildDemoAnswer(detail: InsightDetail | null, question: string):
   const sources = insight.sources ?? [];
   if (isSourceQuestion(question)) return sourceList(sources);
 
+  const score = Number(insight.relevance?.score);
   const parts: string[] = [];
-  const summary = insight.ai_summary?.text?.trim();
+  const summary = cleanDemoText(insight.ai_summary?.text?.trim() ?? "", score);
   if (summary) parts.push(summary);
   const interpretation = insight.interpretation;
   for (const item of (interpretation?.risks ?? []).slice(0, 2)) {
-    const text = item?.text?.trim();
-    if (text) parts.push(claimSentence(text, item.citations, sources));
+    const sentence = claimSentence(item?.text ?? "", item?.citations, sources, score);
+    if (sentence) parts.push(sentence);
   }
   for (const item of (interpretation?.opportunities ?? []).slice(0, 2)) {
-    const text = item?.text?.trim();
-    if (text) parts.push(claimSentence(text, item.citations, sources));
+    const sentence = claimSentence(item?.text ?? "", item?.citations, sources, score);
+    if (sentence) parts.push(sentence);
   }
   return parts.join(" ") || NO_INSIGHT;
 }

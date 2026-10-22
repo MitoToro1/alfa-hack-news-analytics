@@ -16,7 +16,8 @@ interface ChatPanelProps {
   sources: Source[];
   /** Состояние панели, пока в ней нет сообщений. */
   idle: ChatIdle;
-  onAsk: (question: string) => void;
+  /** false — агент ещё отвечает, текст вопроса нужно оставить в поле. */
+  onAsk: (question: string) => boolean;
   onRetry: () => void;
   onClose: () => void;
 }
@@ -50,6 +51,16 @@ export function ChatPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
 
+  // На узком экране чат закрывает страницу: после перехода к источнику его закрываем,
+  // чтобы подсветка была видна.
+  useEffect(() => {
+    const onCited = () => {
+      if (window.innerWidth < 1280) onClose();
+    };
+    window.addEventListener("insight-source-cited", onCited);
+    return () => window.removeEventListener("insight-source-cited", onCited);
+  }, [onClose]);
+
   // Новые шаги докручиваем вниз, только если пользователь и так был внизу.
   // Иначе предыдущий вопрос остаётся там, куда он прокрутил.
   useEffect(() => {
@@ -60,9 +71,9 @@ export function ChatPanel({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !draft.trim()) return;
-    onAsk(draft);
-    setDraft("");
+    if (!draft.trim()) return;
+    // Пока агент отвечает, вопрос остаётся в поле — его не стираем.
+    if (onAsk(draft)) setDraft("");
   }
 
   return (
@@ -109,15 +120,17 @@ export function ChatPanel({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex shrink-0 gap-2 border-t px-4 py-3">
+      <form onSubmit={handleSubmit} className="flex shrink-0 gap-2 border-t px-4 py-3" aria-busy={busy}>
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Спросите агента…"
-          aria-label="Вопрос агенту"
+          disabled={busy}
+          placeholder={busy ? "Агент отвечает…" : "Спросите агента…"}
+          aria-label={busy ? "Агент отвечает…" : "Вопрос агенту"}
+          className="min-w-0 flex-1"
         />
-        <Button type="submit" disabled={busy || !draft.trim()}>
-          Отправить
+        <Button type="submit" disabled={busy || !draft.trim()} className="shrink-0">
+          {busy ? "Агент отвечает…" : "Отправить"}
         </Button>
       </form>
     </aside>

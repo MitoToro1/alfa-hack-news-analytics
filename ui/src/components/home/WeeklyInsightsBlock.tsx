@@ -57,7 +57,7 @@ export function WeeklyInsightsBlock({
     body = (
       <ul className={GRID}>
         {items.map((item) => (
-          <li key={item.insight_id}>
+          <li key={item.insight_id} className="h-full">
             <WeeklyInsightCard item={item} onOpen={onOpenInsight} />
           </li>
         ))}
@@ -70,8 +70,10 @@ export function WeeklyInsightsBlock({
       aria-label="Инсайты недели"
       className="rounded-card border-t-4 border-alfa-red bg-card p-5 @xl:p-6"
     >
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
+      {/* Кнопка в вёрстке справа от заголовка, а в порядке Tab — после карточек,
+          чтобы фокус с последней карточки не проваливался в body. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="order-1 min-w-0 flex-1">
           <p className="text-xs font-bold tracking-wide text-alfa-red uppercase">
             Инсайты недели
           </p>
@@ -81,11 +83,11 @@ export function WeeklyInsightsBlock({
               : "События, которые повлияют на вашу компанию"}
           </h2>
         </div>
-        <Button size="lg" onClick={onOpenFeed} className="rounded-xl px-4">
+        <div className="order-3 mt-4 w-full">{body}</div>
+        <Button size="lg" onClick={onOpenFeed} className="order-2 rounded-xl px-4">
           Открыть ленту
         </Button>
       </div>
-      {body}
     </section>
   );
 }

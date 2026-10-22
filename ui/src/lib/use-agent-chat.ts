@@ -73,9 +73,9 @@ export function useAgentChat(
   );
 
   const ask = useCallback(
-    (question: string) => {
+    (question: string): boolean => {
       const text = question.trim();
-      if (!text || busy) return;
+      if (!text || busy) return false;
       nextId.current += 1;
       const id = nextId.current;
       setTurns((prev) => [
@@ -97,6 +97,7 @@ export function useAgentChat(
           updateTurn(id, (t) => ({ ...t, loading: false, trace, answer, demo })),
         )
         .catch(() => updateTurn(id, (t) => ({ ...t, loading: false, error: true })));
+      return true;
     },
     [busy, mockMode, insightId, insight, updateTurn],
   );
