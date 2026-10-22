@@ -28,7 +28,7 @@ export interface Source {
   id: string;               // "src_1"
   type: SourceType;
   title: string;
-  url?: string;
+  url: string | null;
   published_at?: string;    // ISO
   snippet?: string;         // кусок текста для подсветки
 }
@@ -76,6 +76,7 @@ export interface InsightDetail {
     relevance: {
       score: number;
       reasoning: string;            // "почему это важно для компании"
+      matched_features?: string[];  // коды признаков; поля может не быть
     };
     interpretation: {
       why_it_matters: Section;
@@ -94,4 +95,35 @@ export interface InsightDetail {
     };
     sources: Source[];
   };
+}
+
+/** Расход модели на одном шаге. В моке бывает пустой объект — тогда поля нет. */
+export interface LlmUsage {
+  model: string;
+  purpose: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_rub: number;
+  attempt: number;
+}
+
+/** Один прогон агента: mok_trace_001.json. Это не шаги чата (TraceStep). */
+export interface InsightTraceStep {
+  index: number;
+  state: string;
+  label_ru: string;
+  icon: string;
+  started_at: string;
+  duration_ms: number;
+  summary: string;
+  result_status: string;
+  tools_called: string[];
+  llm_usage: Partial<LlmUsage>;
+}
+
+export interface InsightTrace {
+  schema_version: "1.0.0";
+  total_duration_ms: number;
+  total_cost_rub: number;
+  steps: InsightTraceStep[];
 }

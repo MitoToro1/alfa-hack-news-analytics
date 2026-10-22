@@ -1,4 +1,5 @@
 import { FeedbackButtons } from "@/components/feedback/FeedbackButtons";
+import { getInsightTrace } from "@/lib/api";
 import type { InsightDetail } from "@/types/insight";
 import { ActionsBlock } from "./ActionsBlock";
 import { AiSummaryBlock } from "./AiSummaryBlock";
@@ -6,6 +7,9 @@ import { BankPerspectiveBlock } from "./BankPerspectiveBlock";
 import { ClientBasisBlock } from "./ClientBasisBlock";
 import { InsightHeader } from "./InsightHeader";
 import { InsightSection } from "./InsightSection";
+import { InsightSources } from "./InsightSources";
+import { InsightTraceBlock } from "./InsightTraceBlock";
+import { MatchedFeatures } from "./MatchedFeatures";
 import { SectionList } from "./SectionList";
 import { WhatHappenedBlock } from "./WhatHappenedBlock";
 
@@ -39,7 +43,11 @@ export function InsightDetailView({ detail }: { detail: InsightDetail }) {
         <WhatHappenedBlock insight={insight} />
 
         <InsightSection title="Почему это важно вам">
+          <p className="mb-2 text-xs text-muted-foreground">
+            Релевантность: {Math.round((Number(relevance.score) || 0) * 100)}%
+          </p>
           <p className="mb-3 text-sm">{relevance.reasoning}</p>
+          <MatchedFeatures codes={relevance.matched_features} />
           {interpretation.why_it_matters ? (
             <SectionList items={[interpretation.why_it_matters]} sources={sources} />
           ) : null}
@@ -62,10 +70,20 @@ export function InsightDetailView({ detail }: { detail: InsightDetail }) {
       <div className="flex min-w-0 flex-col gap-3">
         <ClientBasisBlock client={client} />
         <ActionsBlock actions={interpretation.actions} sources={sources} />
-        <FeedbackButtons surface="page" className="px-1" />
+        <FeedbackButtons
+          surface="page"
+          className="px-1"
+          insightId={insight.insight_id}
+          clientId={client.client_id}
+        />
         <p className="px-1 text-xs text-muted-foreground">
           Не является индивидуальной инвестиционной рекомендацией
         </p>
+      </div>
+
+      <div className="@3xl:col-span-2 flex min-w-0 flex-col gap-3">
+        <InsightSources sources={sources} />
+        <InsightTraceBlock trace={getInsightTrace()} />
       </div>
     </div>
   );

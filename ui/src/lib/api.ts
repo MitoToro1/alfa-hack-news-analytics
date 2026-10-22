@@ -3,9 +3,11 @@
 
 import feedMock from "../../mocks/api-feed.json";
 import insightMock from "../../mocks/api-insight.json";
+import insight002Mock from "../mocks/mok_kartochki_002.json";
 import traceMock from "../../mocks/trace.json";
+import insightTraceMock from "../mocks/mok_trace_001.json";
 import answerMock from "../../mocks/answer.json";
-import type { InsightCard, InsightDetail, TraceStep } from "@/types/insight";
+import type { InsightCard, InsightDetail, InsightTrace, TraceStep } from "@/types/insight";
 import { applyMockMode, type MockMode } from "./mock-mode";
 import type { AgentAnswer } from "./types";
 
@@ -55,8 +57,8 @@ export async function getInsight(
     const mocked = applyMockMode<InsightDetail | null>(mockMode, null);
     if (mocked) return mocked;
     if (!newsId) return null;
-    const mock = insightMock as InsightDetail;
-    detail = mock.insight.insight_id === newsId ? mock : null;
+    const mocks = [insightMock, insight002Mock] as InsightDetail[];
+    detail = mocks.find((item) => item.insight?.insight_id === newsId) ?? null;
   } else {
     if (!newsId) return null;
     const res = await fetchJson(
@@ -88,4 +90,13 @@ export async function askAgent(
     if (mocked) return mocked;
   }
   return { trace: traceMock as TraceStep[], answer: answerMock as AgentAnswer };
+}
+
+/**
+ * След одного прогона агента (mok_trace_001.json).
+ * Эндпоинта в контракте нет: на моках отдаём файл, при живом API — ничего.
+ */
+export function getInsightTrace(): InsightTrace | null {
+  if (API_URL) return null;
+  return insightTraceMock as InsightTrace;
 }

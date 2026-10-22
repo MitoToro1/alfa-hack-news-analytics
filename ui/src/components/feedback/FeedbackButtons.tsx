@@ -1,58 +1,137 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
+import {
+  FEEDBACK_REASONS,
+  feedbackSnapshot,
+  parseFeedback,
+  saveFeedback,
+  subscribeFeedback,
+  type FeedbackReason,
+  type FeedbackVote,
+} from "./save-feedback";
 
-type Vote = "useful" | "not_for_us";
+const emptySnapshot = () => "";
 
 interface FeedbackButtonsProps {
   /** На чём лежат кнопки: на белой карточке или на сером фоне страницы. */
   surface?: "card" | "page";
   className?: string;
+  /** Без id выбор живёт только до обновления страницы. */
+  insightId?: string;
+  clientId?: string;
 }
 
 const BASE =
   "h-9 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /**
- * «Полезно / Не про нас». Пока бэк не принимает оценки, кнопки только
- * меняют внешний вид: повторное нажатие снимает выбор.
+ * «Полезно / Не про нас». Повторное нажатие снимает выбор, другое — переключает.
+ * Если передан insightId, выбор читается и пишется через saveFeedback.
  */
-export function FeedbackButtons({ surface = "card", className }: FeedbackButtonsProps) {
-  const [vote, setVote] = useState<Vote | null>(null);
-  const toggle = (next: Vote) => setVote((current) => (current === next ? null : next));
+export function FeedbackButtons({
+  surface = "card",
+  className,
+  insightId,
+  clientId,
+}: FeedbackButtonsProps) {
+  // На сервере и при гидрации снимок пустой. После неё читаем localStorage.
+  const getSnapshot = useCallback(
+    () => feedbackSnapshot(insightId, clientId),
+    [insightId, clientId],
+  );
+  const raw = useSyncExternalStore(subscribeFeedback, getSnapshot, emptySnapshot);
+  const saved = insightId ? parseFeedback(raw) : null;
+
+  // Карточки ленты без id не пишем в хранилище: выбор только до ухода со страницы.
+  const [localVote, setLocalVote] = useState<FeedbackVote | null>(null);
+  const [localReason, setLocalReason] = useState<FeedbackReason | null>(null);
+  const vote = insightId ? (saved?.vote ?? null) : localVote;
+  const reason = insightId ? (saved?.reason ?? null) : localReason;
+
+  function apply(nextVote: FeedbackVote | null, nextReason: FeedbackReason | null) {
+    if (insightId) {
+      saveFeedback({ insightId, clientId, vote: nextVote, reason: nextReason });
+      return;
+    }
+    setLocalVote(nextVote);
+    setLocalReason(nextReason);
+  }
+
+  function onVote(next: FeedbackVote) {
+    if (vote === next) {
+      apply(null, null);
+      return;
+    }
+    apply(next, null);
+  }
+
+  function onReason(next: FeedbackReason) {
+    apply("not_for_us", reason === next ? null : next);
+  }
 
   return (
-    <div className={cn("flex flex-wrap gap-2", className)}>
-      <button
-        type="button"
-        aria-pressed={vote === "useful"}
-        onClick={() => toggle("useful")}
-        className={cn(
-          BASE,
-          vote === "useful"
-            ? "bg-opportunity text-white"
-            : "bg-opportunity-soft text-opportunity hover:brightness-95",
-        )}
-      >
-        Полезно
-      </button>
-      <button
-        type="button"
-        aria-pressed={vote === "not_for_us"}
-        onClick={() => toggle("not_for_us")}
-        className={cn(
-          BASE,
-          vote === "not_for_us"
-            ? "bg-foreground text-background"
-            : cn(
-                "text-foreground hover:brightness-95",
-                surface === "card" ? "bg-page" : "bg-card",
-              ),
-        )}
-      >
-        Не про нас
-      </button>
+    <div className={className}>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-pressed={vote === "useful"}
+          onClick={() => onVote("useful")}
+          className={cn(
+            BASE,
+            vote === "useful"
+              ? "bg-opportunity text-white"
+              : "bg-opportunity-soft text-opportunity hover:brightness-95",
+          )}
+        >
+          Полезно
+        </button>
+        <button
+          type="button"
+          aria-pressed={vote === "not_for_us"}
+          onClick={() => onVote("not_for_us")}
+          className={cn(
+            BASE,
+            vote === "not_for_us"
+              ? "bg-foreground text-background"
+              : cn(
+                  "text-foreground hover:brightness-95",
+                  surface === "card" ? "bg-page" : "bg-card",
+                ),
+          )}
+        >
+          Не про нас
+        </button>
+      </div>
+
+      {vote === "not_for_us" ? (
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Почему не про нас">
+          {FEEDBACK_REASONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={reason === item.id}
+              onClick={() => onReason(item.id)}
+              className={cn(
+                "h-8 rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                reason === item.id
+                  ? "bg-foreground text-background"
+                  : cn(
+                      "text-foreground hover:brightness-95",
+                      surface === "card" ? "bg-page" : "bg-card",
+                    ),
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {vote ? (
+        <p className="mt-2 text-xs text-muted-foreground">Спасибо, учтём в ленте</p>
+      ) : null}
     </div>
   );
 }

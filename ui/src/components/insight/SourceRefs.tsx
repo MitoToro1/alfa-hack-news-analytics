@@ -19,21 +19,15 @@ export function SourceRefs({ citations, sources }: SourceRefsProps) {
     <span className="ml-1 inline-flex gap-1 align-middle">
       {refs.map(({ id, index }) => {
         const source = sources[index];
-        return source.url ? (
+        return (
           <a
             key={id}
-            href={source.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={`#source-${id}`}
             title={source.title}
             className={`${REF_CLASS} hover:bg-alfa-red hover:text-primary-foreground`}
           >
-            {index + 1}
+            [{index + 1}]
           </a>
-        ) : (
-          <span key={id} title={source.title} className={REF_CLASS}>
-            {index + 1}
-          </span>
         );
       })}
     </span>
