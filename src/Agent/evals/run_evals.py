@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -185,6 +186,7 @@ async def run_all(
     runner: AgentRunner,
     cases: list[dict],
     max_cost_rub: Optional[float] = None,
+    save_insights: bool = False,
 ) -> EvalReport:
     results: list[CaseResult] = []
     aborted = False
@@ -222,6 +224,13 @@ async def run_all(
         duration_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
         spent_after = _get_budget_spent(runner)
         cost_delta = max(0.0, spent_after - spent_before)
+
+        if save_insights:
+            insights_dir = REPORTS_DIR.parent / "insights"
+            insights_dir.mkdir(parents=True, exist_ok=True)
+            out_path = insights_dir / f"{case['case_id']}.json"
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(detail.model_dump_json(indent=2))
 
         result = _evaluate_case(case, detail, runner, duration_ms, cost_delta)
         results.append(result)
@@ -322,14 +331,14 @@ def _build_runner(real: bool) -> AgentRunner:
     return AgentRunner(llm=MockLLMClient())
 
 
-async def _amain(real: bool, save: bool, only: Optional[set[str]], max_cost: float) -> int:
+async def _amain(real: bool, save: bool, only: Optional[set[str]], max_cost: float, save_insights: bool = False) -> int:
     runner = _build_runner(real)
     try:
         cases = load_cases(only=only)
         if not cases:
             print(f"Кейсы не найдены по фильтру: {only}")
             return 2
-        report = await run_all(runner, cases, max_cost_rub=max_cost)
+        report = await run_all(runner, cases, max_cost_rub=max_cost, save_insights=save_insights)
         print_report(report)
         if save:
             print(f"\nReport saved: {save_report(report)}")
@@ -347,10 +356,13 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="Comma-separated case_ids, e.g. syn1_rate,syn1_oil")
     parser.add_argument("--max-cost", type=float, default=200.0,
                         help="Abort if accumulated cost > N rub (default 200)")
+    parser.add_argument("--save-insights", action="store_true",
+                        help="Persist full InsightDetail per case to evals/insights/")
     args = parser.parse_args(argv)
     only = set(args.cases.split(",")) if args.cases else None
     return asyncio.run(_amain(real=args.real, save=args.save_report,
-                              only=only, max_cost=args.max_cost))
+                              only=only, max_cost=args.max_cost,
+                              save_insights=args.save_insights))
 
 
 if __name__ == "__main__":

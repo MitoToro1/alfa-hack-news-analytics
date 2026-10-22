@@ -371,9 +371,12 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         st = s.get("type")
         if st == "fact":
             s["type"] = "news"
-        elif st in ("client_profile", "client_context"):
+        elif st in ("client_profile", "client_context", "client_data",
+                     "internal_profile", "internal_data", "profile"):
             s["type"] = "client_data"
-        elif st not in ("news", "bank_analytics", "client_data"):
+        elif st == "bank_analytics":
+            s["type"] = "bank_analytics"
+        elif st != "news":
             s["type"] = "news"
         if not s.get("snippet"):
             s["snippet"] = s.get("description") or s.get("body") or ""
@@ -396,6 +399,43 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     for step in (insight.get("impact_chain") or []):
         _clean_sec_final(step)
     _clean_sec_final(insight.get("ai_summary"))
+
+    # 13.5 Гарантируем наличие "text" в каждом Section (для actions/risks/opportunities)
+    #     Модели иногда возвращают {action, owner, horizon} или {step, title, description}
+    #     вместо {text, claim_type, citations}.
+    def _ensure_text(sec):
+        if not isinstance(sec, dict):
+            return
+        if isinstance(sec.get("text"), str) and sec["text"].strip():
+            sec.setdefault("claim_type", "ai_inference")
+            sec.setdefault("citations", [])
+            return
+        parts = []
+        for k in ("fact", "bank_analytics", "ai_inference"):
+            if sec.get(k):
+                parts.append(str(sec[k]))
+        if not parts:
+            label = sec.get("action") or sec.get("title") or sec.get("description")
+            if label:
+                parts.append(str(label))
+            meta = []
+            if sec.get("owner"):
+                meta.append(f"owner: {sec['owner']}")
+            if sec.get("horizon"):
+                meta.append(f"horizon: {sec['horizon']}")
+            if meta:
+                parts.append("(" + "; ".join(meta) + ")")
+        sec["text"] = " ".join(parts) if parts else "(нет описания)"
+        sec.setdefault("claim_type", "ai_inference")
+        if not isinstance(sec.get("citations"), list):
+            sec["citations"] = []
+
+    interp2 = insight.get("interpretation") or {}
+    if isinstance(interp2.get("why_it_matters"), dict):
+        _ensure_text(interp2["why_it_matters"])
+    for k in ("risks", "opportunities", "actions"):
+        for item in (interp2.get(k) or []):
+            _ensure_text(item)
 
     return out
 
