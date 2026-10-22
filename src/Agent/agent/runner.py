@@ -142,13 +142,29 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         }
     if insight["event"].get("published_at") is None:
         insight["event"]["published_at"] = ctx.news.published_at.isoformat()
+    # 4.1 event field aliases (модель может вернуть url/fact вместо source_url/summary)
+    ev = insight["event"]
+    if not ev.get("source_url"):
+        ev["source_url"] = ev.get("url") or ctx.news.url
+    if not ev.get("source_type"):
+        ev["source_type"] = "external_news"
+    if not ev.get("summary"):
+        ev["summary"] = ev.get("fact") or ev.get("description") or ctx.news.summary
+    if not ev.get("key_facts"):
+        kf = [ev["fact"]] if ev.get("fact") else []
+        if not kf and ctx.news.body:
+            kf = [s.strip() for s in ctx.news.body.split(". ") if s.strip()][:3]
+        ev["key_facts"] = kf or [ev.get("summary") or ctx.news.title]
     # 5. relevance
     if "relevance" not in insight:
         rank = ctx.rank_result
         insight["relevance"] = {
             "score": rank.score if rank else 0.5,
             "reasoning": rank.reasoning if rank else "",
+            "matched_features": rank.matched_features if rank else [],
         }
+    elif "matched_features" not in insight["relevance"]:
+        insight["relevance"]["matched_features"] = ctx.rank_result.matched_features if ctx.rank_result else []
 
     # 6. why_it_matters: плоская структура -> Section
     wim = insight.get("why_it_matters")
@@ -187,13 +203,24 @@ def _normalize_insight_payload(payload, ctx) -> dict:
                     })
             insight[key] = normalized_items
 
+    # 7.5. impact_chain fallback
+    if "impact_chain" not in insight or not insight["impact_chain"]:
+        insight["impact_chain"] = [
+            {"step": 1, "title": "Событие", "description": ctx.news.title},
+            {"step": 2, "title": "Контекст", "description": f"Отрасль: {ctx.profile.industry}"},
+            {"step": 3, "title": "Результат", "description": "Требуется оценка влияния"}
+        ]
+    if isinstance(insight.get("impact_chain"), list) and len(insight["impact_chain"]) > 3:
+        insight["impact_chain"] = insight["impact_chain"][:3]
+
     # 8. bank_perspective: {summary, citations} -> {analysis, source_url}
     bp = insight.get("bank_perspective")
     if isinstance(bp, dict) and "analysis" not in bp:
-        if "summary" in bp:
+        src = bp.get("text") or bp.get("summary")
+        if src:
             insight["bank_perspective"] = {
-                "analysis": bp["summary"],
-                "source_url": None,
+                "analysis": src,
+                "source_url": bp.get("source_url"),
             }
         else:
             insight["bank_perspective"] = None
@@ -225,9 +252,12 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             summary_text = insight["why_it_matters"].get("text", "")
         insight["ai_summary"] = {
             "text": summary_text[:500],
-            "model": "deepseek-v4.1-flash",
+            "model": "deepseek/deepseek-v4.1-flash",
             "disclaimer": "Сформулировано AI на основе фактов, аналитики Альфа-Банка и данных о компании.",
         }
+    if isinstance(insight.get("ai_summary"), dict):
+        insight["ai_summary"].setdefault("model", "deepseek/deepseek-v4.1-flash")
+        insight["ai_summary"].setdefault("disclaimer", "Сформулировано AI на основе фактов, аналитики Альфа-Банка и данных о компании.")
 
     # 10. sources: type "fact" -> "news", отбрасываем битые
     sources = insight.get("sources", [])
@@ -244,16 +274,43 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         s.setdefault("title", "Источник")
         normalized_sources.append(s)
     # Добавляем профиль клиента в источники, чтобы критик не ругался на цифры
-    has_client_data = any(s.get("type") == "client_data" for s in normalized_sources)
-    if not has_client_data:
-        profile = ctx.profile
+    profile = ctx.profile
+    normalized_sources.append({
+        "id": "client_context",
+        "type": "client_data",
+        "title": f"Профиль клиента {profile.company_name}",
+        "snippet": (
+            f"Выручка: {profile.revenue_rub} руб.; Продукты: {', '.join(profile.products)}; "
+            f"Отрасль: {profile.industry}; Регион: {profile.region}; "
+            f"ФТС: {profile.fts_flag} ({profile.fts_country or '—'})"
+        )
+    })
+    if not any(s.get("type") == "client_data" and s.get("id") == "client_data" for s in normalized_sources):
         normalized_sources.append({
             "id": "client_data",
             "type": "client_data",
-            "title": f"Профиль клиента {profile.company_name}",
+            "title": f"Профиль клиента {profile.company_name} (алиас)",
             "snippet": f"Выручка: {profile.revenue_rub} руб., Продукты: {', '.join(profile.products)}"
         })
     insight["sources"] = normalized_sources
+
+    # 10.1 Чистим citations: оставляем только реальные id из sources
+    valid_ids = {s["id"] for s in normalized_sources}
+    def _clean_section(sec):
+        if not isinstance(sec, dict):
+            return
+        cits = sec.get("citations") or []
+        sec["citations"] = [c for c in cits if c in valid_ids]
+    interp = insight.get("interpretation") or {}
+    if isinstance(interp.get("why_it_matters"), dict):
+        _clean_section(interp["why_it_matters"])
+    for key in ("risks", "opportunities", "actions"):
+        for item in (interp.get(key) or []):
+            _clean_section(item)
+    # impact_chain и ai_summary тоже могут содержать битые citations
+    for step in (insight.get("impact_chain") or []):
+        _clean_section(step)
+    _clean_section(insight.get("ai_summary"))
 
     # 11. status
     if "status" not in out:

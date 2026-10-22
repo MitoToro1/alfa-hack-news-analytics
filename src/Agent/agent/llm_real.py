@@ -139,8 +139,10 @@ class RealLLMClient:
                 if self.verbose:
                     print(f"[LLM] attempt={attempt + 1} purpose={purpose} model={chosen_model} POST {url}", file=sys.stderr)
                 _t0 = time.time()
+                # interpret на DeepSeek может думать 60-90с — даём больше времени
+                _req_timeout = 90.0 if purpose == "interpret" else self.timeout
                 try:
-                    resp = await client.post(url, json=payload, headers=headers)
+                    resp = await client.post(url, json=payload, headers=headers, timeout=_req_timeout)
                 except Exception as _exc:
                     if self.verbose:
                         print(f"[LLM] attempt={attempt + 1} EXC after {time.time() - _t0:.2f}s: {type(_exc).__name__}: {_exc}", file=sys.stderr)
