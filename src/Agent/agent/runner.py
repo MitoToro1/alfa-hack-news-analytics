@@ -415,6 +415,12 @@ class AgentRunner:
             AgentState.CRITIC: self._critic,
         }
 
+    def get_trace(self) -> list[dict]:
+        """Сериализуемый trace последнего прогона для API/фронта."""
+        if self.last_ctx is None:
+            return []
+        return [step.to_dict() for step in self.last_ctx.trace]
+
     async def run(self, client_id: str, news_id: str) -> InsightDetail:
         ctx = AgentContext(client_id=client_id, news_id=news_id)
         self.last_ctx = ctx
@@ -590,12 +596,16 @@ class AgentRunner:
         status: str = "ok",
     ) -> None:
         duration = int((_now() - started).total_seconds() * 1000)
+        from agent.state import STATE_LABELS_RU, STATE_ICONS
         ctx.trace.append(
             TraceStep(
                 state=ctx.state,
                 started_at=started,
                 duration_ms=duration,
                 summary=summary,
+                index=len(ctx.trace),
+                label_ru=STATE_LABELS_RU.get(ctx.state.value, ctx.state.value),
+                icon=STATE_ICONS.get(ctx.state.value, "circle"),
                 result_status=status,
                 tools_called=tools or [],
                 llm_usage=llm_usage or {},
