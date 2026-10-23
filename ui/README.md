@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Новостная аналитика — фронтенд
 
-## Getting Started
+Экран Альфа-Бизнеса для руководителя: выбор клиента, лента новостей и персональный разбор. Фронт не вызывает модели сам и берёт данные только из API. Если адрес API не задан, работает на моках.
 
-First, run the development server:
+## Запуск
+
+Из папки `ui/`:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Сборка и проверка: `npm run lint`, `npm run build`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Переменные окружения
 
-## Learn More
+Скопируйте `.env.example` в `.env.local`.
 
-To learn more about Next.js, take a look at the following resources:
+`NEXT_PUBLIC_API_URL` — адрес бэка, например `http://localhost:8000`. Пустое значение значит моки. Чат ходит на `POST <адрес>/api/chat` с телом `{ insight_id, question }`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Адрес страницы
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `?client=SYN_2` — выбранный клиент (`SYN_1`, `SYN_2`, `SYN_3`). Тот же выбор запоминается в браузере.
+- `?view=feed` — лента, `?news=<id>` — инсайт.
+- `?mock=loading`, `?mock=error`, `?mock=empty` — проверка состояний загрузки, ошибки и пустой ленты. Работает, пока `NEXT_PUBLIC_API_URL` пустой.

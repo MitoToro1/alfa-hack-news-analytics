@@ -1,10 +1,54 @@
-import type { Source } from "@/types/insight";
+import type { Source, SourceType } from "@/types/insight";
+
+const TYPE_TITLE: Record<SourceType, string> = {
+  news: "Новость",
+  bank_analytics: "Аналитика Альфа-Банка",
+  client_data: "Профиль клиента",
+};
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** 18000000000.0 → «18 млрд ₽», миллионы — «850 млн ₽». */
+function formatLargeAmounts(text: string): string {
+  return text.replace(/(\d{7,}(?:\.\d+)?)(\s*(?:руб(?:лей|ля|\.)?|₽))?/gi, (match, raw: string) => {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return match;
+    const scaled =
+      value >= 1_000_000_000
+        ? { amount: value / 1_000_000_000, unit: "млрд" }
+        : value >= 1_000_000
+          ? { amount: value / 1_000_000, unit: "млн" }
+          : null;
+    if (!scaled) return match;
+    const formatted = scaled.amount.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+    return `${formatted} ${scaled.unit} ₽`;
+  });
+}
+
+/** Убирает служебные пометки из текста источника. Сам JSON не меняется. */
+function cleanSourceText(text: string): string {
+  const cleaned = formatLargeAmounts(text)
+    .replace(/\(алиас\)/gi, "")
+    .replace(/\b[a-z][a-z0-9_]*\s*=\s*\S+/gi, "")
+    .replace(/\b(?:no_analytics|fts_flag|bank_perspective|needs_data)\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\(\s*\)/g, "")
+    .trim();
+  return cleaned;
+}
+
+function sourceTitle(source: Source): string {
+  const cleaned = cleanSourceText(source.title ?? "");
+  if (!cleaned || cleaned.toLowerCase() === "источник") {
+    return TYPE_TITLE[source.type] ?? source.type;
+  }
+  return cleaned;
 }
 
 /** Список sources. Сюда ведут метки [1] [2]. Без url строка не становится ссылкой. */
@@ -16,6 +60,8 @@ export function InsightSources({ sources }: { sources: Source[] }) {
       <ol className="flex flex-col gap-3">
         {sources.map((source, i) => {
           const date = formatDate(source.published_at);
+          const title = sourceTitle(source);
+          const snippet = source.snippet ? cleanSourceText(source.snippet) : "";
           return (
             <li
               key={source.id}
@@ -31,15 +77,15 @@ export function InsightSources({ sources }: { sources: Source[] }) {
                     rel="noopener noreferrer"
                     className="text-bank hover:underline"
                   >
-                    {source.title}
+                    {title}
                   </a>
                 ) : (
-                  <span>{source.title}</span>
+                  <span>{title}</span>
                 )}
               </div>
               {date ? <p className="mt-1 text-xs text-muted-foreground">{date}</p> : null}
-              {source.snippet ? (
-                <p className="mt-1 text-sm text-muted-foreground">{source.snippet}</p>
+              {snippet ? (
+                <p className="mt-1 text-sm text-muted-foreground">{snippet}</p>
               ) : null}
             </li>
           );

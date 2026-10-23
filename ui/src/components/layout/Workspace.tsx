@@ -123,7 +123,7 @@ export function Workspace({
     feed.state.status === "loading" ? { status: "loading" as const } : detail.state;
 
   return (
-    <div className="flex h-full flex-col gap-3 bg-page p-3 md:flex-row md:gap-5 md:p-5">
+    <div className="flex h-full flex-col gap-2 bg-page p-3 max-[640px]:gap-1.5 max-[640px]:p-2 md:flex-row md:gap-5 md:p-5">
       <Sidebar
         chatOpen={chatOpen}
         chatPanelId={CHAT_PANEL_ID}
@@ -133,7 +133,7 @@ export function Workspace({
         onOpenFeed={openFeed}
       />
       <main className="relative flex min-h-0 min-w-0 flex-1 gap-5">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 max-[640px]:gap-1.5">
           <ClientSwitcher clients={clients} value={clientId} onChange={switchClient} />
           {/* key: при смене экрана или клиента прокрутка начинается сверху */}
           <div

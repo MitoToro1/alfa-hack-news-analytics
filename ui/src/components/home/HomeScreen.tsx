@@ -42,11 +42,9 @@ export function HomeScreen({
         <h1 className="text-3xl leading-tight font-bold">Добрый день, {DEMO_USER_NAME}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {/* До 640px инсайты выше счетов, чтобы карточки попали на первый экран. */}
-      <div className="order-2 min-[641px]:order-none">
-        <AccountsBlock />
-      </div>
-      <div className="order-1 min-[641px]:order-none">
+      {/* В DOM счета идут после кнопки «Открыть ленту», чтобы Tab не уходил в body.
+          На широком экране счета визуально остаются выше инсайтов. */}
+      <div className="order-1 min-[641px]:order-2">
         <WeeklyInsightsBlock
           state={state}
           companyName={companyName}
@@ -54,6 +52,9 @@ export function HomeScreen({
           onOpenInsight={onOpenInsight}
           onRetry={onRetry}
         />
+      </div>
+      <div className="order-2 min-[641px]:order-1">
+        <AccountsBlock />
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { InsightHeader } from "./InsightHeader";
 import { InsightSection } from "./InsightSection";
 import { InsightSources } from "./InsightSources";
 import { InsightTraceBlock } from "./InsightTraceBlock";
+import { WarningsBanner } from "./WarningsBanner";
 import { MatchedFeatures } from "./MatchedFeatures";
 import { SectionList } from "./SectionList";
 import { WhatHappenedBlock } from "./WhatHappenedBlock";
@@ -31,17 +32,7 @@ export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps
   return (
     <div className="grid items-start gap-3 @3xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col gap-3">
-        {warnings.length > 0 || detail.status === "error" ? (
-          <div
-            role="status"
-            className="flex flex-col gap-1 rounded-card border border-importance-medium/50 bg-importance-medium/10 p-4 text-sm"
-          >
-            {detail.status === "error" ? <p>При подготовке разбора возникла ошибка.</p> : null}
-            {warnings.map((w, i) => (
-              <p key={i}>{w}</p>
-            ))}
-          </div>
-        ) : null}
+        <WarningsBanner warnings={warnings} status={detail.status} />
 
         <InsightHeader title={event.title} companyName={client.company_name} />
         <ClaimLegend />

@@ -12,7 +12,7 @@ interface SidebarProps {
 }
 
 const NAV_ITEM =
-  "shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-foreground";
+  "shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-foreground max-[640px]:px-3 max-[640px]:py-1.5";
 const NAV_ACTIVE = "bg-alfa-red-soft text-alfa-red";
 
 // Пока работают только «Главная» и «Инсайты недели», остальные пункты некликабельные.
@@ -57,15 +57,15 @@ export function Sidebar({
 }: SidebarProps) {
   const agent = { chatOpen, chatPanelId, onToggleChat };
   return (
-    <aside className="flex shrink-0 flex-col gap-2 rounded-panel bg-card p-3 md:w-60 md:gap-6 md:px-5 md:py-6">
-      <div className="flex items-center justify-between gap-3 md:px-1">
-        <div className="text-xl font-bold text-alfa-red">Альфа-Бизнес</div>
-        <AgentButton {...agent} className="md:hidden" />
+    <aside className="flex max-h-[120px] shrink-0 flex-col gap-1.5 overflow-hidden rounded-panel bg-card p-2 md:max-h-none md:w-60 md:gap-6 md:overflow-visible md:p-0 md:px-5 md:py-6 max-[640px]:p-2 min-[641px]:max-h-none min-[641px]:gap-2 min-[641px]:p-3">
+      <div className="flex items-center justify-between gap-2 md:px-1">
+        <div className="text-lg font-bold text-alfa-red md:text-xl">Альфа-Бизнес</div>
+        <AgentButton {...agent} className="h-8 md:hidden" />
       </div>
 
       <nav
         aria-label="Разделы"
-        className="-mx-1 flex flex-wrap gap-1 px-1 md:mx-0 md:flex-col md:flex-nowrap md:px-0"
+        className="-mx-1 flex w-full min-w-0 flex-nowrap gap-1 overflow-x-auto px-1 md:mx-0 md:w-auto md:flex-col md:overflow-visible md:px-0 min-[641px]:flex-wrap min-[641px]:overflow-visible"
       >
         <button
           type="button"

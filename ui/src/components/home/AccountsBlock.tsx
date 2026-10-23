@@ -3,7 +3,11 @@ import { DEMO_ACCOUNTS } from "@/demo/demo-home";
 /** Счета клиента. Суммы демонстрационные (см. src/demo/demo-home.ts). */
 export function AccountsBlock() {
   return (
-    <section aria-label="Счета">
+    <section
+      aria-label="Счета"
+      tabIndex={0}
+      className="rounded-card outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-alfa-red"
+    >
       <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-3">
         {DEMO_ACCOUNTS.map((account) => (
           <li key={account.id} className="rounded-card bg-card p-5">
