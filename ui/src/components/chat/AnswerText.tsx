@@ -1,4 +1,5 @@
 import { answerLength, sliceAnswer, tokenizeAnswer } from "@/lib/answer-text";
+import { cleanDisplayText } from "@/utils/display-text";
 import type { Source } from "@/types/insight";
 import { AnswerCitation } from "./AnswerCitation";
 
@@ -10,7 +11,7 @@ interface AnswerTextProps {
 }
 
 export function AnswerText({ text, typedUnits, sources }: AnswerTextProps) {
-  const tokens = tokenizeAnswer(text);
+  const tokens = tokenizeAnswer(cleanDisplayText(text));
   const typing = typedUnits < answerLength(tokens);
   const visible = sliceAnswer(tokens, typedUnits);
   return (

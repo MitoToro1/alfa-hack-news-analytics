@@ -46,7 +46,7 @@ export interface Impact {
   amount_rub: number | null;
   period: string;                       // "квартал", "год"
   type: "risk" | "opportunity" | "neutral";
-  formula: string;
+  formula: string | null;
   needs_data: boolean;
   data_required_hint?: string | null;   // что запросить у клиента
 }

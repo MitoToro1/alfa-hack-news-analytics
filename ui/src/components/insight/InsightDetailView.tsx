@@ -11,7 +11,9 @@ import { ImpactChain } from "./ImpactChain";
 import { InsightHeader } from "./InsightHeader";
 import { InsightSection } from "./InsightSection";
 import { InsightSources } from "./InsightSources";
+import { cleanDisplayText } from "@/utils/display-text";
 import { InsightTraceBlock } from "./InsightTraceBlock";
+import type { TracePlayStep } from "@/components/trace/TracePlayback";
 import { WarningsBanner } from "./WarningsBanner";
 import { MatchedFeatures } from "./MatchedFeatures";
 import { SectionList } from "./SectionList";
@@ -21,9 +23,11 @@ interface InsightDetailViewProps {
   detail: InsightDetail;
   /** Ключ новости из адреса: по нему лента и инсайт хранят одну и ту же оценку. */
   feedbackId?: string;
+  /** Шаги из POST /api/insights/arbitrary. Без этого поля след берётся из мока. */
+  agentSteps?: TracePlayStep[];
 }
 
-export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps) {
+export function InsightDetailView({ detail, feedbackId, agentSteps }: InsightDetailViewProps) {
   const { insight } = detail;
   const { event, relevance, interpretation, client_context: client } = insight;
   const sources = insight.sources ?? [];
@@ -32,7 +36,7 @@ export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps
   return (
     <div className="grid items-start gap-3 @3xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col gap-3">
-        <WarningsBanner warnings={warnings} status={detail.status} />
+        <WarningsBanner warnings={warnings} status={detail.status} impact={insight.impact} />
 
         <InsightHeader title={event.title} companyName={client.company_name} />
         <ClaimLegend />
@@ -43,7 +47,7 @@ export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps
           <p className="mb-2 text-xs text-muted-foreground">
             Релевантность: {Math.round((Number(relevance.score) || 0) * 100)}%
           </p>
-          <p className="mb-3 text-sm">{relevance.reasoning}</p>
+          <p className="mb-3 text-sm">{cleanDisplayText(relevance.reasoning)}</p>
           <MatchedFeatures codes={relevance.matched_features} />
           {interpretation.why_it_matters ? (
             <SectionList items={[interpretation.why_it_matters]} sources={sources} />
@@ -84,8 +88,10 @@ export function InsightDetailView({ detail, feedbackId }: InsightDetailViewProps
       <div className="@3xl:col-span-2 flex min-w-0 flex-col gap-3">
         <InsightSources sources={sources} />
         <InsightTraceBlock
-          trace={getInsightTrace(event.event_id)}
-          pending={isInsightTracePending(event.event_id)}
+          trace={agentSteps ? null : getInsightTrace(event.event_id)}
+          pending={agentSteps ? false : isInsightTracePending(event.event_id)}
+          playSteps={agentSteps}
+          startOpen={Boolean(agentSteps)}
         />
       </div>
     </div>

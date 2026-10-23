@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import { getKinds } from "@/lib/insight-kind";
 import { KindLabel } from "@/components/news/KindLabel";
 import type { InsightCard } from "@/types/insight";
@@ -23,9 +24,9 @@ export function WeeklyInsightCard({ item, onOpen }: WeeklyInsightCardProps) {
           ))}
         </div>
       ) : null}
-      <h3 className="text-base leading-snug font-semibold">{item.title}</h3>
+      <h3 className="text-base leading-snug font-semibold">{cleanDisplayText(item.title)}</h3>
       {item.preview ? (
-        <p className="line-clamp-3 text-sm text-muted-foreground">{item.preview}</p>
+        <p className="line-clamp-3 text-sm text-muted-foreground">{cleanDisplayText(item.preview)}</p>
       ) : null}
     </button>
   );

@@ -131,6 +131,7 @@ export function Workspace({
         active={screen === "home" ? "home" : "insights"}
         onOpenHome={openHome}
         onOpenFeed={openFeed}
+        onOpenCheck={() => router.push(`/check?client=${encodeURIComponent(clientId)}`)}
       />
       <main className="relative flex min-h-0 min-w-0 flex-1 gap-5">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 max-[640px]:gap-1.5">
@@ -162,6 +163,7 @@ export function Workspace({
                 companyName={companyName}
                 onOpenFeed={openFeed}
                 onOpenInsight={openNews}
+                onOpenCheck={() => router.push(`/check?client=${encodeURIComponent(clientId)}`)}
                 onRetry={feed.retry}
               />
             )}

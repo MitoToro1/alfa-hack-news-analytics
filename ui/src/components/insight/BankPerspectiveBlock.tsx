@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import type { InsightDetail } from "@/types/insight";
 
 type BankPerspective = InsightDetail["insight"]["bank_perspective"];
@@ -22,7 +23,7 @@ export function BankPerspectiveBlock({
     <section className="rounded-card bg-bank-soft px-5 py-4 text-sm">
       <p>
         <strong className="font-semibold text-bank">Аналитика Альфа-Банка:</strong>{" "}
-        {bankPerspective.analysis}
+        {cleanDisplayText(bankPerspective.analysis)}
       </p>
       {bankPerspective.source_url ? (
         <a

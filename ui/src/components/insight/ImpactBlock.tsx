@@ -1,10 +1,11 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import { cn } from "@/lib/utils";
 import type { Impact } from "@/types/insight";
 import {
   IMPACT_LABEL,
   IMPACT_TONE,
   NEEDS_DATA_FALLBACK,
-  formatRub,
+  formatImpactAmount,
 } from "./impact-format";
 import { InsightSection } from "./InsightSection";
 import { RequestDataButton } from "./RequestDataButton";
@@ -21,14 +22,14 @@ export function ImpactBlock({ impact }: { impact: Impact | undefined }) {
       {impact.needs_data ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
-            <strong className="font-semibold">Не хватает данных:</strong>{" "}
-            {impact.data_required_hint || NEEDS_DATA_FALLBACK}
+            <strong className="font-semibold">Нужны данные:</strong>{" "}
+            {cleanDisplayText(impact.data_required_hint || NEEDS_DATA_FALLBACK)}
           </p>
           <RequestDataButton />
         </div>
       ) : hasAmount ? (
-        <p className={cn("text-2xl leading-tight font-bold", tone)}>
-          {formatRub(impact.amount_rub as number)}
+        <p className={cn("text-3xl leading-tight font-bold", tone)}>
+          {formatImpactAmount(impact.amount_rub as number)}
           {impact.period ? (
             <span className="text-base font-medium text-muted-foreground"> / {impact.period}</span>
           ) : null}
@@ -37,7 +38,9 @@ export function ImpactBlock({ impact }: { impact: Impact | undefined }) {
       {impact.formula ? (
         <div className="mt-3">
           <p className="text-xs font-medium text-muted-foreground">Как посчитано</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{impact.formula}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {cleanDisplayText(impact.formula)}
+          </p>
         </div>
       ) : null}
     </InsightSection>

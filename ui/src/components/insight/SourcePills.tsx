@@ -1,3 +1,4 @@
+import { displaySourceTitle } from "@/utils/display-text";
 import type { Source } from "@/types/insight";
 
 const PILL =
@@ -14,7 +15,7 @@ export function SourcePills({ sources }: { sources: Source[] }) {
             <span aria-hidden className="text-xs opacity-60">
               {i + 1}
             </span>
-            <span className="truncate">{source.title}</span>
+            <span className="truncate">{displaySourceTitle(source)}</span>
           </>
         );
         return (

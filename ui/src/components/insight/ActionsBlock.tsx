@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import type { Section, Source } from "@/types/insight";
 import { ClaimBadge } from "./ClaimBadge";
 import { InsightSection } from "./InsightSection";
@@ -29,7 +30,7 @@ export function ActionsBlock({ actions, sources }: ActionsBlockProps) {
               </span>
               <span className="min-w-0">
                 <ClaimBadge claimType={action.claim_type} />
-                {action.text}
+                {cleanDisplayText(action.text)}
                 <SourceRefs citations={action.citations} sources={sources} />
               </span>
             </li>

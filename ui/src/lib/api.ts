@@ -169,6 +169,58 @@ export async function askAgent(
 
 export { AGENT_TRACE_PENDING };
 
+export function isApiConfigured(): boolean {
+  return API_URL.length > 0;
+}
+
+export interface ArbitraryNewsInput {
+  client_id: string;
+  title: string;
+  body: string;
+  url: string | null;
+}
+
+const ARBITRARY_TIMEOUT_MS = 120_000;
+
+/** POST /api/insights/arbitrary. Без адреса API не вызывается. */
+export async function createArbitraryInsight(
+  input: ArbitraryNewsInput,
+): Promise<{ detail: InsightDetail; trace: unknown }> {
+  if (!API_URL) {
+    throw new Error("API не задан");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ARBITRARY_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_URL}/api/insights/arbitrary`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(input),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
+    const payload: unknown = await res.json();
+    if (!payload || typeof payload !== "object") throw new Error("Пустой ответ сервера");
+    const insight = (payload as { insight?: unknown }).insight;
+    if (!insight || typeof insight !== "object" || !("insight" in insight)) {
+      throw new Error("Ответ сервера не похож на карточку инсайта");
+    }
+    const detail = insight as InsightDetail;
+    if (!detail.insight?.insight_id) throw new Error("В разборе нет insight_id");
+    return { detail, trace: (payload as { trace?: unknown }).trace ?? [] };
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("Проверка не завершилась за 2 минуты. Попробуйте ещё раз.");
+    }
+    if (error instanceof TypeError || (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message))) {
+      throw new Error("Нет связи с сервером агента");
+    }
+    throw error instanceof Error ? error : new Error("Не удалось проверить новость");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * След прогона (mok_trace_001.json) — только для новости, чей event_id
  * записан в трейсе. Эндпоинта нет: при живом API не показываем ничего.

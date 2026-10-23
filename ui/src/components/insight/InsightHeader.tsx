@@ -1,3 +1,5 @@
+import { cleanDisplayText } from "@/utils/display-text";
+
 interface InsightHeaderProps {
   title: string;
   companyName?: string;
@@ -10,7 +12,7 @@ export function InsightHeader({ title, companyName }: InsightHeaderProps) {
       <p className="text-xs font-bold tracking-wide text-alfa-red uppercase">
         {companyName ? `Инсайт · ${companyName}` : "Инсайт"}
       </p>
-      <h1 className="mt-2 text-2xl leading-tight font-bold">{title}</h1>
+      <h1 className="mt-2 text-2xl leading-tight font-bold">{cleanDisplayText(title)}</h1>
     </header>
   );
 }

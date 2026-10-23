@@ -6,9 +6,10 @@ interface SidebarProps {
   chatPanelId: string;
   onToggleChat: () => void;
   /** Какой раздел сейчас открыт: главная или «Инсайты недели» (лента и инсайт). */
-  active: "home" | "insights";
+  active: "home" | "insights" | "check";
   onOpenHome: () => void;
   onOpenFeed: () => void;
+  onOpenCheck: () => void;
 }
 
 const NAV_ITEM =
@@ -54,13 +55,14 @@ export function Sidebar({
   active,
   onOpenHome,
   onOpenFeed,
+  onOpenCheck,
 }: SidebarProps) {
   const agent = { chatOpen, chatPanelId, onToggleChat };
   return (
     <aside className="flex max-h-[120px] shrink-0 flex-col gap-1.5 overflow-hidden rounded-panel bg-card p-2 md:max-h-none md:w-60 md:gap-6 md:overflow-visible md:p-0 md:px-5 md:py-6 max-[640px]:p-2 min-[641px]:max-h-none min-[641px]:gap-2 min-[641px]:p-3">
       <div className="flex items-center justify-between gap-2 md:px-1">
         <div className="text-lg font-bold text-alfa-red md:text-xl">Альфа-Бизнес</div>
-        <AgentButton {...agent} className="h-8 md:hidden" />
+        <AgentButton {...agent} className="h-8 px-3 md:hidden" />
       </div>
 
       <nav
@@ -86,6 +88,18 @@ export function Sidebar({
           Инсайты недели
         </button>
         <DisabledItem label="Что мы о вас знаем" />
+        <button
+          type="button"
+          aria-current={active === "check" ? "page" : undefined}
+          onClick={onOpenCheck}
+          className={cn(
+            NAV_ITEM,
+            "bg-alfa-red text-primary-foreground",
+            active === "check" && "ring-2 ring-alfa-red ring-offset-2",
+          )}
+        >
+          Проверить новость
+        </button>
       </nav>
 
       <AgentButton {...agent} className="mt-auto hidden md:inline-flex" />

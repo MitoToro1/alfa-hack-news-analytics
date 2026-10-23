@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 import { DEMO_USER_NAME } from "@/demo/demo-home";
 import type { AsyncState } from "@/lib/use-async-data";
 import type { InsightCard } from "@/types/insight";
@@ -12,6 +13,7 @@ interface HomeScreenProps {
   companyName?: string;
   onOpenFeed: () => void;
   onOpenInsight: (insightId: string) => void;
+  onOpenCheck: () => void;
   onRetry: () => void;
 }
 
@@ -30,6 +32,7 @@ export function HomeScreen({
   companyName,
   onOpenFeed,
   onOpenInsight,
+  onOpenCheck,
   onRetry,
 }: HomeScreenProps) {
   // Дату берём на клиенте: на сервере часовой пояс другой, иначе будет расхождение.
@@ -41,6 +44,9 @@ export function HomeScreen({
       <div>
         <h1 className="text-3xl leading-tight font-bold">Добрый день, {DEMO_USER_NAME}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+        <Button size="lg" onClick={onOpenCheck} className="mt-4 rounded-xl px-4">
+          Проверить свою новость
+        </Button>
       </div>
       {/* В DOM счета идут после кнопки «Открыть ленту», чтобы Tab не уходил в body.
           На широком экране счета визуально остаются выше инсайтов. */}

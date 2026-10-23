@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import type { InsightDetail } from "@/types/insight";
 import { InsightSection } from "./InsightSection";
 import { SourcePills } from "./SourcePills";
@@ -10,7 +11,7 @@ export function WhatHappenedBlock({ insight }: { insight: Insight }) {
   const sources = insight.sources ?? [];
   return (
     <InsightSection title="Что произошло">
-      <p className="text-sm">{event.summary}</p>
+      <p className="text-sm">{cleanDisplayText(event.summary)}</p>
       {event.key_facts?.length ? (
         <ul className="mt-3 flex flex-col gap-1.5 text-sm">
           {event.key_facts.map((fact, i) => (
@@ -19,7 +20,7 @@ export function WhatHappenedBlock({ insight }: { insight: Insight }) {
                 aria-hidden
                 className="mt-2 size-1.5 shrink-0 rounded-full bg-opportunity"
               />
-              {fact}
+              {cleanDisplayText(fact)}
             </li>
           ))}
         </ul>

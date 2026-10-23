@@ -1,9 +1,8 @@
 // Моки от команды, собранные по клиентам. Используются только пока
 // NEXT_PUBLIC_API_URL пуст; файлы JSON не меняем.
 
-import feedMock from "../../mocks/api-feed.json";
-import insight001 from "./mok_kartochki_001_real.json";
-import insight002 from "./mok_kartochki_002.json";
+import syn1Rate from "./syn1_rate.json";
+import syn1Gold from "./syn1_gold.json";
 import syn2Rate from "./syn2_rate.json";
 import syn2Sanctions from "./syn2_sanctions.json";
 import syn3Rate from "./syn3_rate.json";
@@ -16,8 +15,8 @@ export interface ClientInfo {
 }
 
 const DETAILS = [
-  insight001,
-  insight002,
+  syn1Rate,
+  syn1Gold,
   syn2Rate,
   syn2Sanctions,
   syn3Rate,
@@ -25,18 +24,6 @@ const DETAILS = [
 ] as unknown as InsightDetail[];
 
 const clientOf = (d: InsightDetail) => d.insight.client_context.client_id;
-
-/**
- * Ключ новости в адресе. В файлах SYN_3 два разбора с одним insight_id ("ins_1"),
- * поэтому при совпадении внутри клиента добавляем event_id. Сами данные не меняем.
- */
-function routeKey(detail: InsightDetail): string {
-  const { insight_id, event } = detail.insight;
-  const same = DETAILS.filter(
-    (d) => clientOf(d) === clientOf(detail) && d.insight.insight_id === insight_id,
-  );
-  return same.length > 1 ? `${insight_id}__${event.event_id}` : insight_id;
-}
 
 /** Клиенты, для которых есть моки; имя берём из client_context. */
 export function mockClients(): ClientInfo[] {
@@ -49,18 +36,16 @@ export function mockClients(): ClientInfo[] {
 }
 
 export function mockDetail(clientId: string, key: string): InsightDetail | null {
-  return DETAILS.find((d) => clientOf(d) === clientId && routeKey(d) === key) ?? null;
+  return (
+    DETAILS.find((d) => clientOf(d) === clientId && d.insight.insight_id === key) ?? null
+  );
 }
 
 /** Лента клиента. impact и matched_features подтягиваем из его разборов. */
 export function mockFeed(clientId: string): InsightCard[] {
   const own = DETAILS.filter((d) => clientOf(d) === clientId);
-  const fromFeedFile =
-    clientId === "SYN_1" ? (feedMock as unknown as InsightCard[]) : null;
-  const cards: InsightCard[] = fromFeedFile
-    ? fromFeedFile.map((c) => ({ ...c }))
-    : own.map((d) => ({
-        insight_id: routeKey(d),
+  const cards: InsightCard[] = own.map((d) => ({
+        insight_id: d.insight.insight_id,
         title: d.insight.event.title,
         source_type: d.insight.event.source_type,
         published_at: d.insight.event.published_at,
@@ -71,7 +56,7 @@ export function mockFeed(clientId: string): InsightCard[] {
         preview: d.insight.relevance.reasoning,
       }));
   return cards.map((card) => {
-    const detail = own.find((d) => routeKey(d) === card.insight_id);
+    const detail = own.find((d) => d.insight.insight_id === card.insight_id);
     return {
       ...card,
       impact: detail?.insight.impact,

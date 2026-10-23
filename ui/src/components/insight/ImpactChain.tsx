@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import type { ImpactStep } from "@/types/insight";
 import { InsightSection } from "./InsightSection";
 
@@ -14,9 +15,9 @@ export function ImpactChain({ steps }: { steps: ImpactStep[] | undefined }) {
             <li key={`${item.step}-${i}`} className="flex min-w-0 flex-col items-stretch gap-1 @xl:flex-1 @xl:flex-row">
               <div className="min-w-0 flex-1 rounded-lg bg-page p-3">
                 <p className="text-xs font-semibold text-alfa-red">Шаг {item.step}</p>
-                <p className="mt-1 text-sm leading-snug font-semibold">{item.title}</p>
+                <p className="mt-1 text-sm leading-snug font-semibold">{cleanDisplayText(item.title)}</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {item.description}
+                  {cleanDisplayText(item.description)}
                 </p>
               </div>
               {i < ordered.length - 1 ? (

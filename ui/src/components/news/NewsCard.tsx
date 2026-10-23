@@ -1,6 +1,7 @@
 import { FeedbackButtons } from "@/components/feedback/FeedbackButtons";
 import { ImpactCompact } from "@/components/insight/ImpactCompact";
 import { MatchedBadge } from "@/components/insight/MatchedBadge";
+import { cleanDisplayText } from "@/utils/display-text";
 import { getKinds } from "@/lib/insight-kind";
 import type { InsightCard } from "@/types/insight";
 import { KindLabel } from "./KindLabel";
@@ -46,12 +47,12 @@ export function NewsCard({ item, clientId, onSelect }: NewsCardProps) {
           onClick={() => onSelect(item.insight_id)}
           className="text-left outline-none after:absolute after:inset-0 after:rounded-card"
         >
-          {item.title}
+          {cleanDisplayText(item.title)}
         </button>
       </h3>
 
       {item.preview ? (
-        <p className="line-clamp-3 text-sm text-muted-foreground">{item.preview}</p>
+        <p className="line-clamp-3 text-sm text-muted-foreground">{cleanDisplayText(item.preview)}</p>
       ) : null}
 
       <ImpactCompact impact={item.impact} />

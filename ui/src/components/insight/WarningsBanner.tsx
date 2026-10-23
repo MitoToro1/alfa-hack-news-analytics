@@ -1,12 +1,15 @@
-import type { InsightStatus } from "@/types/insight";
+import type { Impact, InsightStatus } from "@/types/insight";
 
-function humanSummary(warnings: string[]): string | null {
+function humanSummary(warnings: string[], impact?: Impact): string | null {
   const blob = warnings.join("\n").toLowerCase();
   const parts: string[] = [];
   const noBank =
     /bank_perspective|bank_analytics|no_analytics/.test(blob) ||
     (/аналитик\w* банка/.test(blob) && /отсутств|не заполнен|нет/.test(blob));
-  const noData = /needs_data/.test(blob) || /не хватает данных|недостаточно данных/.test(blob);
+  const amountReady = impact?.needs_data === false && typeof impact.amount_rub === "number";
+  const noData =
+    !amountReady &&
+    (/needs_data/.test(blob) || /не хватает данных|недостаточно данных/.test(blob));
   if (noBank) parts.push("нет аналитики банка");
   if (noData) parts.push("не хватает данных для расчёта");
   if (parts.length === 0) return warnings.length > 0 ? "Разбор неполный" : null;
@@ -17,11 +20,14 @@ function humanSummary(warnings: string[]): string | null {
 export function WarningsBanner({
   warnings,
   status,
+  impact,
 }: {
   warnings: string[];
   status: InsightStatus;
+  /** Если сумма уже посчитана, не пишем «не хватает данных для расчёта». */
+  impact?: Impact;
 }) {
-  const summary = humanSummary(warnings);
+  const summary = humanSummary(warnings, impact);
   const show = status === "error" || Boolean(summary);
   if (!show) return null;
 

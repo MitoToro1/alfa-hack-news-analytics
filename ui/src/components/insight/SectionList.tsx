@@ -1,3 +1,4 @@
+import { cleanDisplayText } from "@/utils/display-text";
 import type { Section, Source } from "@/types/insight";
 import { ClaimBadge } from "./ClaimBadge";
 import { SourceRefs } from "./SourceRefs";
@@ -16,7 +17,7 @@ export function SectionList({ items, sources }: SectionListProps) {
       {items.map((item, i) => (
         <li key={i}>
           <ClaimBadge claimType={item.claim_type} />
-          {item.text}
+          {cleanDisplayText(item.text)}
           <SourceRefs citations={item.citations} sources={sources} />
         </li>
       ))}
