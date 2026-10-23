@@ -1,4 +1,5 @@
 import { cleanDisplayText, displaySourceTitle } from "@/utils/display-text";
+import { visibleSources } from "@/utils/source-index";
 import type { Source } from "@/types/insight";
 
 function formatDate(iso: string | null | undefined): string {
@@ -15,7 +16,7 @@ export function InsightSources({ sources }: { sources: Source[] }) {
     <section className="rounded-card bg-card p-5" aria-label="Источники">
       <h2 className="mb-3 text-base font-semibold">Источники</h2>
       <ol className="flex flex-col gap-3">
-        {sources.map((source, i) => {
+        {visibleSources(sources).items.map((source, i) => {
           const date = formatDate(source.published_at);
           const title = displaySourceTitle(source);
           const snippet = source.snippet ? cleanDisplayText(source.snippet) : "";

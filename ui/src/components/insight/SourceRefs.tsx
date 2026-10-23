@@ -1,4 +1,6 @@
 import type { Source } from "@/types/insight";
+import { displaySourceTitle } from "@/utils/display-text";
+import { visibleSources } from "@/utils/source-index";
 
 interface SourceRefsProps {
   citations: string[];
@@ -9,27 +11,31 @@ const REF_CLASS = "rounded bg-muted px-1.5 text-xs font-medium text-muted-foregr
 
 /** Номера источников рядом с выводом. Неизвестные id пропускаем. */
 export function SourceRefs({ citations, sources }: SourceRefsProps) {
-  const refs = (citations ?? [])
-    .map((id) => ({ id, index: sources.findIndex((s) => s.id === id) }))
-    .filter((r) => r.index >= 0);
+  const index = visibleSources(sources);
+  const seen = new Set<string>();
+  const refs = (citations ?? []).flatMap((id) => {
+    const canonical = index.canonicalId(id);
+    const number = index.numberForId(id);
+    if (!canonical || !number || seen.has(canonical)) return [];
+    seen.add(canonical);
+    const source = sources.find((item) => item.id === canonical);
+    return source ? [{ id: canonical, number, source }] : [];
+  });
 
   if (refs.length === 0) return null;
 
   return (
     <span className="ml-1 inline-flex gap-1 align-middle">
-      {refs.map(({ id, index }) => {
-        const source = sources[index];
-        return (
-          <a
-            key={id}
-            href={`#source-${id}`}
-            title={source.title}
-            className={`${REF_CLASS} hover:bg-alfa-red hover:text-primary-foreground`}
-          >
-            [{index + 1}]
-          </a>
-        );
-      })}
+      {refs.map(({ id, number, source }) => (
+        <a
+          key={id}
+          href={`#source-${id}`}
+          title={displaySourceTitle(source)}
+          className={`${REF_CLASS} hover:bg-alfa-red hover:text-primary-foreground`}
+        >
+          [{number}]
+        </a>
+      ))}
     </span>
   );
 }

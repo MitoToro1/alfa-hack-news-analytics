@@ -5,6 +5,7 @@ import { AGENT_TRACE_PENDING } from "@/demo/demo-reply";
 import { getTurnPhase, type ChatTurn } from "@/lib/use-agent-chat";
 import type { Source } from "@/types/insight";
 import { TracePlayback, type TracePlayStep } from "@/components/trace/TracePlayback";
+import { humanStepNote } from "@/utils/display-text";
 import { AnswerText } from "./AnswerText";
 
 interface ChatTurnViewProps {
@@ -34,7 +35,7 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
   const playSteps: TracePlayStep[] = steps.map((step, index) => ({
     index,
     label: step.label_ru || getStepLabel(step),
-    summary: step.summary,
+    summary: humanStepNote(step.summary),
     durationMs: step.duration_ms,
     resultStatus: step.result_status,
     tools: step.tools_called,

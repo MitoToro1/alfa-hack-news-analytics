@@ -77,7 +77,7 @@ export function NewsFeed({ state, companyName, clientId, onSelect, onRetry }: Ne
     <section className="flex flex-col gap-4" aria-label="Лента новостей">
       <div>
         <h1 className="text-3xl leading-tight font-bold">
-          {companyName ? `Лента для ${companyName}` : "Лента новостей"}
+          {companyName ? `Лента · ${companyName}` : "Лента новостей"}
         </h1>
         {count !== null ? (
           <p className="mt-1 text-sm text-muted-foreground">Важных для вас новостей: {count}</p>

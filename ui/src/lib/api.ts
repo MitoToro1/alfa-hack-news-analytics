@@ -79,7 +79,11 @@ export async function getInsight(
  */
 export function getClients(): ClientInfo[] {
   if (!API_URL) return mockClients();
-  return mockClients().map((c) => ({ client_id: c.client_id, company_name: c.client_id }));
+  return mockClients().map((c) => ({
+    client_id: c.client_id,
+    company_name: c.client_id,
+    industry: c.industry,
+  }));
 }
 
 export interface TraceTotals {

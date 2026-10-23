@@ -1,15 +1,18 @@
-import { featureLabel } from "./feature-labels";
+import { featureLabel } from "@/utils/feature-labels";
 
-/** «Совпало:» — только если бэк прислал matched_features. */
+/** «Совпало:» — только известные коды. Неизвестный код не показываем. */
 export function MatchedFeatures({ codes }: { codes: string[] | undefined }) {
-  if (!codes || codes.length === 0) return null;
+  const labels = (codes ?? [])
+    .map((code) => ({ code, label: featureLabel(code) }))
+    .filter((item): item is { code: string; label: string } => Boolean(item.label));
+  if (labels.length === 0) return null;
   return (
     <div className="mt-3">
       <p className="text-xs font-medium text-muted-foreground">Совпало:</p>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {codes.map((code) => (
-          <li key={code} className="rounded-full bg-bank-soft px-3 py-1 text-xs font-medium text-bank">
-            {featureLabel(code)}
+        {labels.map((item) => (
+          <li key={item.code} className="rounded-full bg-bank-soft px-3 py-1 text-xs font-medium text-bank">
+            {item.label}
           </li>
         ))}
       </ul>

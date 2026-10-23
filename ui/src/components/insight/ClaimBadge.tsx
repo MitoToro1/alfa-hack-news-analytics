@@ -28,13 +28,15 @@ export function ClaimBadge({ claimType }: { claimType: ClaimType }) {
   const style = CLAIM_STYLES[claimType];
   if (!style) return null;
   return (
-    <span
-      className={cn(
-        "mr-2 inline-block rounded border px-1.5 text-xs font-medium align-middle",
-        style.className,
-      )}
-    >
-      {style.label}
-    </span>
+    <>
+      <span
+        className={cn(
+          "mr-2 inline-block rounded border px-1.5 text-xs font-medium align-middle",
+          style.className,
+        )}
+      >
+        {style.label}
+      </span>{" "}
+    </>
   );
 }

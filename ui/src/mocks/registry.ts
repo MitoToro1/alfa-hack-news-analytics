@@ -12,6 +12,8 @@ import type { InsightCard, InsightDetail } from "@/types/insight";
 export interface ClientInfo {
   client_id: string;
   company_name: string;
+  /** Отрасль из client_context. Пустая строка — в профиле её нет. */
+  industry: string;
 }
 
 const DETAILS = [
@@ -29,8 +31,11 @@ const clientOf = (d: InsightDetail) => d.insight.client_context.client_id;
 export function mockClients(): ClientInfo[] {
   const seen = new Map<string, ClientInfo>();
   for (const d of DETAILS) {
-    const { client_id, company_name } = d.insight.client_context;
-    if (!seen.has(client_id)) seen.set(client_id, { client_id, company_name });
+    const { client_id, company_name, industry } = d.insight.client_context;
+    const sector = industry?.trim() ?? "";
+    const prev = seen.get(client_id);
+    if (!prev) seen.set(client_id, { client_id, company_name, industry: sector });
+    else if (!prev.industry && sector) prev.industry = sector;
   }
   return [...seen.values()].sort((a, b) => a.client_id.localeCompare(b.client_id));
 }

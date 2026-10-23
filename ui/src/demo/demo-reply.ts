@@ -3,6 +3,8 @@
 // mok_trace_001 относится к одной новости: её id лежит в summary шага («news:news_001»).
 
 import insightTraceMock from "../mocks/mok_trace_001.json";
+import { displaySourceTitle } from "@/utils/display-text";
+import { visibleSources } from "@/utils/source-index";
 import type { AgentState, InsightDetail, InsightTrace, Source, TraceStep } from "@/types/insight";
 
 export const AGENT_TRACE_PENDING =
@@ -123,13 +125,15 @@ function isSourceQuestion(question: string): boolean {
 
 function sourceList(sources: Source[]): string {
   if (sources.length === 0) return "У этого инсайта нет источников.";
-  return sources
-    .map((source, index) => {
+  const index = visibleSources(sources);
+  return index.items
+    .map((source, position) => {
+      const oldNumber = sources.findIndex((item) => item.id === source.id) + 1;
       const date = formatDate(source.published_at);
-      const head = [`${index + 1}. ${source.title}`];
+      const head = [`${position + 1}. ${displaySourceTitle(source)}`];
       if (date) head.push(date);
       let line = head.join(" — ");
-      if (source.url) line += `\n${source.url} [${index + 1}]`;
+      if (source.url) line += `\n${source.url} [${oldNumber}]`;
       return line;
     })
     .join("\n");

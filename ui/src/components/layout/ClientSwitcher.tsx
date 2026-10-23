@@ -1,4 +1,5 @@
 import type { ClientInfo } from "@/mocks/registry";
+import { clientPublicLabel } from "@/utils/client-label";
 
 interface ClientSwitcherProps {
   clients: ClientInfo[];
@@ -18,11 +19,11 @@ export function ClientSwitcher({ clients, value, onChange }: ClientSwitcherProps
         id="client-switcher"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full min-w-0 max-w-full truncate overflow-hidden rounded-full border border-border bg-card px-3 text-sm font-medium text-ellipsis outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-auto md:max-w-[16rem]"
+        className="h-9 w-full min-w-0 max-w-full truncate overflow-hidden rounded-full border border-border bg-card px-3 text-sm font-medium text-ellipsis outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-auto md:max-w-[36rem]"
       >
         {clients.map((c) => (
           <option key={c.client_id} value={c.client_id}>
-            {c.client_id} · {c.company_name === c.client_id ? "клиент" : c.company_name}
+            {clientPublicLabel(c.client_id)}
           </option>
         ))}
       </select>

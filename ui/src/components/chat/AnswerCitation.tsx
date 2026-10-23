@@ -1,6 +1,8 @@
 "use client";
 
 import type { Source } from "@/types/insight";
+import { displaySourceTitle } from "@/utils/display-text";
+import { visibleSources } from "@/utils/source-index";
 
 const BASE =
   "mx-0.5 inline cursor-pointer rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground hover:bg-alfa-red hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-alfa-red focus-visible:outline-none";
@@ -29,17 +31,22 @@ export function AnswerCitation({
   suffix?: string;
   sources: Source[];
 }) {
-  const label = `[${number}]${suffix}`;
+  const index = visibleSources(sources);
+  const shown = index.renumber(number);
   const source = sources[number - 1];
-  if (!source) return <span className={BASE}>{label}</span>;
+  const canonical = source ? index.canonicalId(source.id) : null;
+  if (!shown || !canonical || !source) {
+    return <span className={BASE}>{`[${number}]${suffix}`}</span>;
+  }
+  const kept = sources.find((item) => item.id === canonical) ?? source;
   return (
     <button
       type="button"
-      title={source.title}
-      onClick={() => focusInsightSource(source.id)}
+      title={displaySourceTitle(kept)}
+      onClick={() => focusInsightSource(canonical)}
       className={BASE}
     >
-      {label}
+      {`[${shown}]${suffix}`}
     </button>
   );
 }

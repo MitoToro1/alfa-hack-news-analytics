@@ -11,6 +11,7 @@ import { ImpactChain } from "./ImpactChain";
 import { InsightHeader } from "./InsightHeader";
 import { InsightSection } from "./InsightSection";
 import { InsightSources } from "./InsightSources";
+import { clientPublicLabel } from "@/utils/client-label";
 import { cleanDisplayText } from "@/utils/display-text";
 import { InsightTraceBlock } from "./InsightTraceBlock";
 import type { TracePlayStep } from "@/components/trace/TracePlayback";
@@ -38,7 +39,10 @@ export function InsightDetailView({ detail, feedbackId, agentSteps }: InsightDet
       <div className="flex min-w-0 flex-col gap-3">
         <WarningsBanner warnings={warnings} status={detail.status} impact={insight.impact} />
 
-        <InsightHeader title={event.title} companyName={client.company_name} />
+        <InsightHeader
+          title={event.title}
+          companyName={clientPublicLabel(client.client_id)}
+        />
         <ClaimLegend />
 
         <WhatHappenedBlock insight={insight} />

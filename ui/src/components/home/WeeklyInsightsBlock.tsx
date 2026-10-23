@@ -79,7 +79,9 @@ export function WeeklyInsightsBlock({
           </p>
           <h2 className="mt-1 text-xl leading-snug font-bold">
             {items.length > 0
-              ? `${items.length} ${eventsWord(items.length)}, которые повлияют на ${companyName ?? "вашу компанию"}`
+              ? companyName
+                ? `${items.length} ${eventsWord(items.length)} · ${companyName}`
+                : `${items.length} ${eventsWord(items.length)}`
               : "События, которые повлияют на вашу компанию"}
           </h2>
         </div>

@@ -1,4 +1,37 @@
 import type { Impact, InsightStatus } from "@/types/insight";
+import { cleanDisplayText } from "@/utils/display-text";
+
+function cleanNote(warning: string): string {
+  let text = cleanDisplayText(warning);
+  text = text.replace(/\b[a-z]+(?:\.[a-z][a-z0-9_]*)+\b/g, "");
+  text = text.replace(/\b[a-z]+_[a-z0-9_]*\b/g, "");
+  text = text.replace(
+    /(?:^|\s)(?:в|на|по|из|для|с|к|о)\s+(?=не(?:\s|[,.;:—-]|$))/gi,
+    " ",
+  );
+  text = text
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/:\s*(?=[,.)])/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^(?:и|а|но)\s+/i, "")
+    .replace(/^[\s,;:.\-—]+/, "")
+    .trim();
+  text = text.replace(/(?<![А-Яа-яЁё])[А-ЯЁ]{2,}(?![А-Яа-яЁё])/g, (word) => {
+    const keep = new Set(["ЦБ", "ЕС", "ПО", "ВЭД", "РКО", "ФТС", "ДКП", "НДС", "РФ", "СМР", "БГ"]);
+    return keep.has(word) ? word : word.toLowerCase();
+  });
+  text = text.replace(/не рассчитан(?=\s*:)/gi, "не рассчитано");
+  text = text.replace(/^([а-яё])/, (letter) => letter.toUpperCase());
+  return /[а-яё]/i.test(text) ? text : "";
+}
+
+function noteLines(warnings: string[]): string[] {
+  return warnings
+    .filter((warning) => !/галлюцинац/i.test(warning))
+    .map(cleanNote)
+    .filter(Boolean);
+}
 
 function humanSummary(warnings: string[], impact?: Impact): string | null {
   const blob = warnings.join("\n").toLowerCase();
@@ -12,11 +45,23 @@ function humanSummary(warnings: string[], impact?: Impact): string | null {
     (/needs_data/.test(blob) || /не хватает данных|недостаточно данных/.test(blob));
   if (noBank) parts.push("нет аналитики банка");
   if (noData) parts.push("не хватает данных для расчёта");
-  if (parts.length === 0) return warnings.length > 0 ? "Разбор неполный" : null;
-  return `Разбор неполный: ${parts.join(" / ")}`;
+  if (parts.length > 0) return `Разбор неполный: ${parts.join(" / ")}`;
+  if (noteLines(warnings).length === 0) return null;
+  return "Разбор неполный";
 }
 
-/** Жёлтая плашка: короткий смысл сверху, сырой текст бэка — под «Подробнее». */
+function NoteList({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <ul className="mt-2 flex flex-col gap-1 text-sm">
+      {notes.map((note, index) => (
+        <li key={index}>{note}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Жёлтая плашка — только если разбор не ok и после чистки осталась причина. При ok — нейтральные примечания. */
 export function WarningsBanner({
   warnings,
   status,
@@ -27,9 +72,19 @@ export function WarningsBanner({
   /** Если сумма уже посчитана, не пишем «не хватает данных для расчёта». */
   impact?: Impact;
 }) {
+  const notes = noteLines(warnings);
+  if (status === "ok") {
+    if (notes.length === 0) return null;
+    return (
+      <section className="rounded-card bg-card p-5">
+        <h2 className="text-base font-semibold">Примечания агента</h2>
+        <NoteList notes={notes} />
+      </section>
+    );
+  }
+
   const summary = humanSummary(warnings, impact);
-  const show = status === "error" || Boolean(summary);
-  if (!show) return null;
+  if (!summary) return null;
 
   return (
     <div
@@ -37,17 +92,8 @@ export function WarningsBanner({
       className="rounded-card border border-importance-medium/50 bg-importance-medium/10 p-4 text-sm"
     >
       {status === "error" ? <p>При подготовке разбора возникла ошибка.</p> : null}
-      {summary ? <p>{summary}</p> : null}
-      {warnings.length > 0 ? (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-muted-foreground">Подробнее</summary>
-          <div className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
-            {warnings.map((warning, index) => (
-              <p key={index}>{warning}</p>
-            ))}
-          </div>
-        </details>
-      ) : null}
+      <p>{summary}</p>
+      <NoteList notes={notes} />
     </div>
   );
 }

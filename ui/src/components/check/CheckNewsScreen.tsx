@@ -8,11 +8,9 @@ import { InsightDetailView } from "@/components/insight/InsightDetailView";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
 import { TracePlayback, type TracePlayStep } from "@/components/trace/TracePlayback";
-import {
-  createArbitraryInsight,
-  getClients,
-  isApiConfigured,
-} from "@/lib/api";
+import { createArbitraryInsight, isApiConfigured } from "@/lib/api";
+import { clientPublicLabel } from "@/utils/client-label";
+import { humanStepNote } from "@/utils/display-text";
 import { saveClient, savedClientSnapshot, subscribeClient } from "@/components/layout/client-storage";
 import { useAgentChat } from "@/lib/use-agent-chat";
 import type { InsightDetail } from "@/types/insight";
@@ -46,7 +44,7 @@ function toPlaySteps(trace: unknown): TracePlayStep[] {
     steps.push({
       index: typeof step.index === "number" ? step.index : index,
       label,
-      summary: typeof step.summary === "string" ? step.summary : undefined,
+      summary: humanStepNote(typeof step.summary === "string" ? step.summary : undefined),
       durationMs: typeof step.duration_ms === "number" ? step.duration_ms : undefined,
       resultStatus: typeof step.result_status === "string" ? step.result_status : undefined,
       tools: Array.isArray(step.tools_called)
@@ -64,7 +62,6 @@ export function CheckNewsScreen() {
   const searchParams = useSearchParams();
   const fromUrl = searchParams.get("client") ?? "";
   const saved = useSyncExternalStore(subscribeClient, savedClientSnapshot, () => "");
-  const clients = getClients();
   const [pickedClient, setPickedClient] = useState<string | null>(null);
   const clientId =
     pickedClient ??
@@ -150,15 +147,11 @@ export function CheckNewsScreen() {
                   onChange={(event) => setPickedClient(event.target.value)}
                   className="h-9 w-full max-w-full rounded-full border border-border bg-card px-3"
                 >
-                  {CLIENTS.map((id) => {
-                    const known = clients.find((item) => item.client_id === id);
-                    const name = known && known.company_name !== id ? known.company_name : "";
-                    return (
-                      <option key={id} value={id}>
-                        {name ? `${id} · ${name}` : id}
-                      </option>
-                    );
-                  })}
+                  {CLIENTS.map((id) => (
+                    <option key={id} value={id}>
+                      {clientPublicLabel(id)}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-sm">

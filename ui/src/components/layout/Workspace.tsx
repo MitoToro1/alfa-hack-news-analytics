@@ -16,6 +16,7 @@ import { NewsFeed } from "@/components/news/NewsFeed";
 import { getClients, getInsight, getInsights } from "@/lib/api";
 import type { MockMode } from "@/lib/mock-mode";
 import { useAgentChat } from "@/lib/use-agent-chat";
+import { clientHeadingName, clientPublicLabel } from "@/utils/client-label";
 import { useAsyncData } from "@/lib/use-async-data";
 
 const CHAT_PANEL_ID = "agent-chat-panel";
@@ -108,15 +109,8 @@ export function Workspace({
   );
   const detailData = detail.state.status === "ok" ? detail.state.data : null;
   const agentChat = useAgentChat(mockMode, detailId, detailData);
-  // Имя компании берём из client_context разбора; пока его нет — из списка клиентов.
-  const loadedName = detailData?.insight.client_context.company_name;
-  const loadedClient = detailData?.insight.client_context.client_id;
-  const [names, setNames] = useState<Record<string, string>>({});
-  if (loadedName && loadedClient && names[loadedClient] !== loadedName) {
-    setNames({ ...names, [loadedClient]: loadedName });
-  }
-  const listName = clients.find((c) => c.client_id === clientId)?.company_name;
-  const companyName = names[clientId] ?? (listName !== clientId ? listName : undefined);
+  const companyFull = clientPublicLabel(clientId);
+  const companyHeading = clientHeadingName(clientId) ?? companyFull;
 
   // Пока лента грузится, карточку тоже показываем как загрузку.
   const detailState =
@@ -144,7 +138,7 @@ export function Workspace({
             {screen === "insight" ? (
               <InsightPanel
                 selected={selected}
-                companyName={companyName}
+                companyName={companyFull}
                 state={detailState}
                 onRetry={detail.retry}
                 onBack={openFeed}
@@ -152,7 +146,7 @@ export function Workspace({
             ) : screen === "feed" ? (
               <NewsFeed
                 state={feed.state}
-                companyName={companyName}
+                companyName={companyHeading}
                 clientId={clientId}
                 onSelect={openNews}
                 onRetry={feed.retry}
@@ -160,7 +154,7 @@ export function Workspace({
             ) : (
               <HomeScreen
                 state={feed.state}
-                companyName={companyName}
+                companyName={companyHeading}
                 onOpenFeed={openFeed}
                 onOpenInsight={openNews}
                 onOpenCheck={() => router.push(`/check?client=${encodeURIComponent(clientId)}`)}
