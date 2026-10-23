@@ -24,6 +24,11 @@ class CompanyProfile(BaseModel):
     factoring_mark: bool
     group_id: Optional[str] = None
     negative_mark: bool
+    # финансовые поля (для расчёта impact в рублях)
+    loan_portfolio_rub: float = 0.0
+    loan_floating_rate_share: float = 0.0
+    deposit_balance_rub: float = 0.0
+    lease_portfolio_rub: float = 0.0
 
 
 class Counterparty(BaseModel):

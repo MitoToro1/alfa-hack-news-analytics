@@ -274,6 +274,10 @@ def _aggregate(results: list[CaseResult]) -> dict:
         "avg_cost_per_case_rub": round(sum(costs) / len(results), 6),
         "error_rate": round(sum(1 for r in results if r.error) / len(results), 4),
         "warnings_count": sum(len(r.warnings) for r in results),
+        "gaps_no_bank_analytics": sorted({
+            r.case_id for r in results
+            if any("no bank perspective" in w for w in r.warnings)
+        }),
     }
 
 
@@ -307,6 +311,11 @@ def print_report(report: EvalReport) -> None:
         print(f"Warnings: {agg['warnings_count']}")
     if agg.get("aborted_by_max_cost"):
         print("!!! Прогон остановлен по --max-cost")
+    gaps = agg.get("gaps_no_bank_analytics") or []
+    if gaps:
+        print(f"\n=== Пробелы в корпусе ЦМИ (нет аналитики банка для релевантных новостей) ===")
+        print(f"    {len(gaps)} кейсов: {', '.join(gaps)}")
+        print("    -> кандидаты на дополнение analytics.json")
     print("\nPer-case:")
     for r in report.results:
         mark = "PASS" if r.passed else "FAIL"

@@ -142,19 +142,42 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         }
     if insight["event"].get("published_at") is None:
         insight["event"]["published_at"] = ctx.news.published_at.isoformat()
-    # 4.1 event field aliases (модель может вернуть url/fact вместо source_url/summary)
+    # 4.1 event field aliases + list->string coercion
     ev = insight["event"]
     if not ev.get("source_url"):
         ev["source_url"] = ev.get("url") or ctx.news.url
     if not ev.get("source_type"):
         ev["source_type"] = "external_news"
+
+    def _flatten(v):
+        if isinstance(v, list):
+            return " ".join(str(x) for x in v if x)
+        return v
+
+    if isinstance(ev.get("fact"), list):
+        ev["fact"] = _flatten(ev["fact"])
+    if isinstance(ev.get("summary"), list):
+        ev["summary"] = _flatten(ev["summary"])
     if not ev.get("summary"):
         ev["summary"] = ev.get("fact") or ev.get("description") or ctx.news.summary
-    if not ev.get("key_facts"):
-        kf = [ev["fact"]] if ev.get("fact") else []
-        if not kf and ctx.news.body:
-            kf = [s.strip() for s in ctx.news.body.split(". ") if s.strip()][:3]
-        ev["key_facts"] = kf or [ev.get("summary") or ctx.news.title]
+    if not isinstance(ev.get("summary"), str):
+        ev["summary"] = str(ev.get("summary") or ctx.news.summary)
+
+    raw_kf = ev.get("key_facts")
+    if isinstance(raw_kf, list):
+        ev["key_facts"] = [
+            _flatten(x) if not isinstance(x, str) else x
+            for x in raw_kf if x
+        ]
+    elif not raw_kf:
+        if ev.get("fact") and isinstance(ev["fact"], str):
+            ev["key_facts"] = [ev["fact"]]
+        elif ctx.news.body:
+            ev["key_facts"] = [s.strip() for s in ctx.news.body.split(". ") if s.strip()][:3]
+        else:
+            ev["key_facts"] = [ev.get("summary") or ctx.news.title]
+    # гарантируем строки
+    ev["key_facts"] = [str(x) for x in (ev.get("key_facts") or [])] or [ctx.news.title]
     # 5. relevance
     if "relevance" not in insight:
         rank = ctx.rank_result
@@ -316,9 +339,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     if "status" not in out:
         out["status"] = "ok" if insight.get("bank_perspective") else "partial"
 
-    # 12. insight_id
-    if "insight_id" not in insight:
-        insight["insight_id"] = f"ins_{ctx.client_id}_{ctx.news_id}"
+    # 12. insight_id — всегда уникальный, не доверяем LLM
+    insight["insight_id"] = f"ins_{ctx.client_id}_{ctx.news_id}"
 
     # ===== 13. ФИНАЛЬНЫЙ ПРОХОД: страховка для алиасов и enum =====
     # 13.1 event: event_id из id/news_id, source_type enum
@@ -399,6 +421,44 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     for step in (insight.get("impact_chain") or []):
         _clean_sec_final(step)
     _clean_sec_final(insight.get("ai_summary"))
+
+    # 13.4b Guard: кредитная формула применима только к rate/policy-новостям
+    imp = insight.get("impact")
+    if isinstance(imp, dict):
+        formula_raw = (imp.get("formula") or "")
+        formula = formula_raw.lower().replace(" ", "")
+        kw = {k.lower() for k in (ctx.news.keywords or [])}
+        rate_kw = {"ставка", "цб", "дкп", "инфляция", "фондирование", "ключевая"}
+        title_lower = (ctx.news.title or "").lower()
+        is_rate_news = bool(kw & rate_kw) or any(t in title_lower for t in rate_kw)
+
+        # Признаки кредитной формулы (широкий детектор)
+        credit_markers = [
+            "loan_portfolio", "loan_floating", "портфел", "кредитн",
+            "floating", "плавающ",
+        ]
+        has_pp = ("п.п." in formula_raw.lower()) or ("пп" in formula)
+        has_volume = any(x in formula for x in ["млрд", "млн", "трлн", "0,6", "0.6", "0,5", "0.5"])
+        is_credit_formula = (
+            any(m in formula for m in credit_markers)
+            or (has_pp and has_volume)
+        )
+
+        if is_credit_formula and not is_rate_news:
+            imp["amount_rub"] = None
+            imp["needs_data"] = True
+            imp["formula"] = None
+            imp["type"] = "risk"  # по умолчанию риск, пока не посчитан
+            existing = imp.get("data_required_hint") or ""
+            new_hint = (
+                "Для расчёта нужна формула, специфичная типу события "
+                f"({ctx.news.title[:60]}...), а не кредитная ставка. "
+                "Уточните параметры: налоговые/сырьевые/курсовые метрики."
+            )
+            imp["data_required_hint"] = new_hint if not existing or "ставк" in existing.lower() else existing
+            ctx.warnings.append(
+                f"impact reset: credit formula detected on non-rate news ({ctx.news.news_id})"
+            )
 
     # 13.5 Гарантируем наличие "text" в каждом Section (для actions/risks/opportunities)
     #     Модели иногда возвращают {action, owner, horizon} или {step, title, description}
@@ -508,6 +568,10 @@ def build_interpret_user_prompt(ctx: AgentContext) -> str:
         f"fts_flag: {p.fts_flag}\n"
         f"fts_country: {p.fts_country}\n"
         f"region: {p.region}\n"
+        f"loan_portfolio_rub: {p.loan_portfolio_rub}\n"
+        f"loan_floating_rate_share: {p.loan_floating_rate_share}\n"
+        f"deposit_balance_rub: {p.deposit_balance_rub}\n"
+        f"lease_portfolio_rub: {p.lease_portfolio_rub}\n"
         f"counterparties: {cps}\n"
         "</client_context>\n"
         f"<news>\n<id>{news.news_id}</id>\n<title>{news.title}</title>\n"
@@ -588,6 +652,33 @@ class AgentRunner:
             AgentState.INTERPRET: self._interpret,
             AgentState.CRITIC: self._critic,
         }
+
+    async def run_arbitrary(
+        self,
+        client_id: str,
+        title: str,
+        body: str,
+        url: str = "https://example.com/user-news",
+    ) -> InsightDetail:
+        """Прогон агента на произвольной новости (для жюри)."""
+        import uuid
+        from datetime import datetime as _dt, timezone as _tz
+        from schemas.tools import NewsItem
+        from tools.news import inject_news
+
+        news_id = f"user_{uuid.uuid4().hex[:8]}"
+        item = NewsItem(
+            news_id=news_id,
+            title=title,
+            source="user_input",
+            url=url,
+            published_at=_dt.now(_tz.utc),
+            summary=body[:300],
+            body=body,
+            keywords=[],
+        )
+        inject_news(item)
+        return await self.run(client_id=client_id, news_id=news_id)
 
     def get_trace(self) -> list[dict]:
         """Сериализуемый trace последнего прогона для API/фронта."""

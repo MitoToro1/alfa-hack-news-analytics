@@ -8,8 +8,17 @@ from typing import Optional
 from schemas.tools import NewsItem
 
 
+_INJECTED_NEWS: dict[str, dict] = {}
+
+
+def inject_news(item: "NewsItem") -> None:
+    """Добавляет произвольную новость в in-memory store (для эндпоинта жюри)."""
+    _INJECTED_NEWS[item.news_id] = item.model_dump(mode="json")
+
+
 def _load_news() -> list[dict]:
     here = Path(__file__).resolve()
+    base: list[dict] = []
     for candidate in [
         here.parents[1] / "mock_data" / "news.json",
         here.parents[2] / "news.json",
@@ -17,8 +26,9 @@ def _load_news() -> list[dict]:
     ]:
         if candidate.exists():
             with open(candidate, "r", encoding="utf-8") as f:
-                return json.load(f)
-    return []
+                base = json.load(f)
+            break
+    return base + list(_INJECTED_NEWS.values())
 
 
 def _tokens(text: str) -> set[str]:

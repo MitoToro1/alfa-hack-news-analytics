@@ -93,6 +93,10 @@ def _build_profile(row: dict) -> CompanyProfile:
         factoring_mark=_is_truthy(row.get("FACTORING_MARK")),
         group_id=row.get("GROUP_ID") or None,
         negative_mark=_is_truthy(row.get("NEGATIVEMARK")),
+        loan_portfolio_rub=float(row.get("LOAN_PORTFOLIO_RUB") or 0),
+        loan_floating_rate_share=float(row.get("LOAN_FLOATING_RATE_SHARE") or 0),
+        deposit_balance_rub=float(row.get("DEPOSIT_BALANCE_RUB") or 0),
+        lease_portfolio_rub=float(row.get("LEASE_PORTFOLIO_RUB") or 0),
     )
 
 
