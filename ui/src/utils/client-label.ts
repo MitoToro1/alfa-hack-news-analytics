@@ -139,27 +139,114 @@ function isSentenceStart(before: string): boolean {
   return /^[\s]*$/.test(before) || /[.!?…]\s*$/.test(before) || /\n\s*$/.test(before);
 }
 
+/** Постоянные юридические имена. Не зависят от того, что лежит в текущем JSON. */
+const LEGAL_NAMES = [
+  { id: "SYN_1", name: "ООО «Пример»" },
+  { id: "SYN_2", name: "ООО «ЭкспортТрейд»" },
+  { id: "SYN_3", name: "ООО «СтройИнвест»" },
+] as const;
+
+export function profileLetterFromTitle(title: string): string | null {
+  const labeled = title.match(/Компани(?:я|и|ей|ю)\s+([АБВ])/i);
+  if (labeled?.[1]) return labeled[1].toUpperCase();
+  for (const client of LEGAL_NAMES) {
+    if (title.includes(client.name)) return clientLetter(client.id);
+    if (new RegExp(`(?<![A-Za-z0-9_])${client.id}(?![A-Za-z0-9_])`).test(title)) {
+      return clientLetter(client.id);
+    }
+  }
+  return null;
+}
+
+export function clientProfileTitle(source: { id?: string; type?: string; title?: string }): string | null {
+  const type = String(source.type ?? "");
+  const id = source.id ?? "";
+  const profile =
+    type === "client_data" || type === "client_context" || id === "client_context" || id === "client_data";
+  if (!profile) return null;
+  const letter = profileLetterFromTitle(source.title ?? "");
+  return letter ? `Профиль клиента: компания ${letter}` : "Профиль клиента";
+}
+
+function replaceAsCompany(text: string, pattern: RegExp, letter: string): string {
+  return text.replace(pattern, (...args: unknown[]) => {
+    const offset = args[args.length - 2] as number;
+    const whole = args[args.length - 1] as string;
+    const before = whole.slice(0, offset);
+    const prevWord = before.match(/([A-Za-zА-Яа-яЁё-]+)\s*$/)?.[1] ?? "";
+    return companyForm(letter, prevWord, isSentenceStart(before));
+  });
+}
+
+/** «Компании А (отрасль)» в середине фразы → «компании А», в начале — с заглавной. */
+function shortenLabeledCompany(text: string): string {
+  return text.replace(
+    /«?(Компани(?:я|и|ей|ю)) ([АБВ]) \([^)]*\)»?/gi,
+    (_match, stem: string, letter: string, offset: number, whole: string) => {
+      const before = whole.slice(0, offset).replace(/[«"]\s*$/, "");
+      const prevWord = before.match(/([A-Za-zА-Яа-яЁё-]+)\s*$/)?.[1] ?? "";
+      const plain = prevWord.toLowerCase().replaceAll("ё", "е");
+      if (plain === "релевантна" || plain === "релевантен" || plain === "релевантно") {
+        return companyForm(letter.toUpperCase(), prevWord, false);
+      }
+      const lower = stem.toLowerCase();
+      const shaped = isSentenceStart(before)
+        ? lower.charAt(0).toUpperCase() + lower.slice(1)
+        : lower;
+      return `${shaped} ${letter.toUpperCase()}`;
+    },
+  );
+}
+
+function fixCompanyCapitalization(text: string): string {
+  return text.replace(
+    /Компани(?:я|и|ей|ю) [АБВ](?!\s*\()/g,
+    (match, offset: number, whole: string) => {
+      const before = whole.slice(0, offset);
+      if (isSentenceStart(before)) return match;
+      return match.charAt(0).toLowerCase() + match.slice(1);
+    },
+  );
+}
+
 /** Юридическое имя и отдельный SYN_n в тексте → «компания А». id внутри ins_SYN_1_… не трогаем. */
 export function maskClientMentions(text: string): string {
+  let result = text;
+  const knownNames = new Set<string>(LEGAL_NAMES.map((client) => client.name));
+  for (const client of LEGAL_NAMES) {
+    const letter = clientLetter(client.id);
+    if (!letter) continue;
+    const name = escapeRegExp(client.name);
+    result = replaceAsCompany(result, new RegExp(`${name}\\s*\\(Компания [АБВ][^)]*\\)`, "g"), letter);
+    result = replaceAsCompany(
+      result,
+      new RegExp(`Компания [АБВ] \\([^)]*\\)\\s*/\\s*${name}`, "g"),
+      letter,
+    );
+  }
+  for (const client of LEGAL_NAMES) {
+    const letter = clientLetter(client.id);
+    if (!letter) continue;
+    result = replaceAsCompany(result, new RegExp(escapeRegExp(client.name), "g"), letter);
+  }
   const aliases: { from: string; letter: string; id: boolean }[] = [];
   for (const client of mockClients()) {
     const letter = clientLetter(client.client_id);
     if (!letter) continue;
     const name = client.company_name?.trim();
-    if (name && name !== client.client_id) aliases.push({ from: name, letter, id: false });
+    if (name && name !== client.client_id && !knownNames.has(name)) {
+      aliases.push({ from: name, letter, id: false });
+    }
     aliases.push({ from: client.client_id, letter, id: true });
   }
   aliases.sort((a, b) => b.from.length - a.from.length);
-  let result = text;
   for (const alias of aliases) {
     const body = escapeRegExp(alias.from);
     const pattern = alias.id ? `(?<![A-Za-z0-9_])${body}(?![A-Za-z0-9_])` : body;
-    result = result.replace(new RegExp(pattern, "g"), (_match, offset: number, whole: string) => {
-      const before = whole.slice(0, offset);
-      const prevWord = before.match(/([A-Za-zА-Яа-яЁё-]+)\s*$/)?.[1] ?? "";
-      return companyForm(alias.letter, prevWord, isSentenceStart(before));
-    });
+    result = replaceAsCompany(result, new RegExp(pattern, "g"), alias.letter);
   }
+  result = shortenLabeledCompany(result);
+  result = fixCompanyCapitalization(result);
   return agreeCompanyGender(result);
 }
 

@@ -2,6 +2,7 @@ import type { Impact, InsightStatus } from "@/types/insight";
 import { cleanDisplayText } from "@/utils/display-text";
 
 function cleanNote(warning: string): string {
+  if (/^\s*в корпусе цми/i.test(warning)) return "Прямой аналитики банка по теме нет.";
   let text = cleanDisplayText(warning);
   text = text.replace(/\b[a-z]+(?:\.[a-z][a-z0-9_]*)+\b/g, "");
   text = text.replace(/\b[a-z]+_[a-z0-9_]*\b/g, "");
@@ -17,20 +18,22 @@ function cleanNote(warning: string): string {
     .replace(/^(?:и|а|но)\s+/i, "")
     .replace(/^[\s,;:.\-—]+/, "")
     .trim();
-  text = text.replace(/(?<![А-Яа-яЁё])[А-ЯЁ]{2,}(?![А-Яа-яЁё])/g, (word) => {
-    const keep = new Set(["ЦБ", "ЕС", "ПО", "ВЭД", "РКО", "ФТС", "ДКП", "НДС", "РФ", "СМР", "БГ"]);
-    return keep.has(word) ? word : word.toLowerCase();
-  });
   text = text.replace(/не рассчитан(?=\s*:)/gi, "не рассчитано");
+  text = text.replace(/эффект([^.:]*?)не рассчитано/gi, "эффект$1не рассчитан");
   text = text.replace(/^([а-яё])/, (letter) => letter.toUpperCase());
   return /[а-яё]/i.test(text) ? text : "";
 }
 
+const BANK_PLACEHOLDER = "Прямой аналитики банка по теме нет.";
+
 function noteLines(warnings: string[]): string[] {
-  return warnings
+  const notes = warnings
     .filter((warning) => !/галлюцинац/i.test(warning))
     .map(cleanNote)
     .filter(Boolean);
+  const hasDirectReview = notes.some((note) => /отсутствует прямой разбор/i.test(note));
+  if (!hasDirectReview) return notes;
+  return notes.filter((note) => note !== BANK_PLACEHOLDER);
 }
 
 function humanSummary(warnings: string[], impact?: Impact): string | null {
@@ -43,7 +46,7 @@ function humanSummary(warnings: string[], impact?: Impact): string | null {
   const noData =
     !amountReady &&
     (/needs_data/.test(blob) || /не хватает данных|недостаточно данных/.test(blob));
-  if (noBank) parts.push("нет аналитики банка");
+  if (noBank) parts.push("нет аналитики банка по теме");
   if (noData) parts.push("не хватает данных для расчёта");
   if (parts.length > 0) return `Разбор неполный: ${parts.join(" / ")}`;
   if (noteLines(warnings).length === 0) return null;

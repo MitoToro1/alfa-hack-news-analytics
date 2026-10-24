@@ -23,6 +23,7 @@ export function SourceRefs({ citations, sources }: SourceRefsProps) {
   });
 
   if (refs.length === 0) return null;
+  refs.sort((a, b) => a.number - b.number);
 
   return (
     <span className="ml-1 inline-flex gap-1 align-middle">

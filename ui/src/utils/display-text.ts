@@ -1,5 +1,7 @@
 import type { Source, SourceType } from "@/types/insight";
-import { maskClientMentions } from "@/utils/client-label";
+import { clientProfileTitle, maskClientMentions } from "@/utils/client-label";
+
+const HIDDEN = "\uE000";
 
 const TYPE_TITLE: Record<SourceType, string> = {
   news: "Новость",
@@ -38,9 +40,14 @@ function formatLargeAmounts(text: string): string {
 function replaceServiceWords(text: string): string {
   let cleaned = text;
   cleaned = cleaned.replace(/зафиксировать\s+impact\.amount_rub\.?/gi, "зафиксировать сумму эффекта");
-  cleaned = cleaned.replace(/\bimpact\.amount_rub\b/gi, "");
+  cleaned = cleaned.replace(/\bimpact\.amount_rub\b/gi, HIDDEN);
+  cleaned = cleaned.replace(/в\s+client_context\s+нет\s+данных/gi, "нет данных клиента");
+  cleaned = cleaned.replace(/«\s*в\s+client_context\s*»/gi, "в данных клиента");
+  cleaned = cleaned.replace(/(^|[^A-Za-zА-Яа-яЁё])в\s+client_context\b/gi, "$1в данных клиента");
   cleaned = cleaned.replace(/\bopportunities\b/gi, "возможности");
-  cleaned = cleaned.replace(/в разделе возможности/gi, "в разделе «Возможности»");
+  cleaned = cleaned.replace(/\bopportunity\b/gi, "возможность");
+  cleaned = cleaned.replace(/\bhigh-tech\b/gi, "высокотехнологичному сектору");
+  cleaned = cleaned.replace(/в разделе возможност(?:ь|и)/gi, "в разделе «Возможности»");
   cleaned = cleaned.replace(/FTS-флаг/gi, "признак ВЭД");
   cleaned = cleaned.replace(/\bimpact\b/gi, "эффект");
   cleaned = cleaned.replace(
@@ -51,12 +58,13 @@ function replaceServiceWords(text: string): string {
     /статус(?:\s+инсайта)?(?:\s+понижен\s+до|\s*[—–-])?\s*partial/gi,
     "разбор помечен как неполный",
   );
-  cleaned = cleaned.replace(/\(\s*score\s+[0-9]+(?:[.,][0-9]+)?\s*\)/gi, "");
+  cleaned = cleaned.replace(/\(\s*score\s+[0-9]+(?:[.,][0-9]+)?\s*\)/gi, HIDDEN);
+  cleaned = cleaned.replace(/\(\s*relevance\s+[0-9.,]+\s*\)/gi, HIDDEN);
   cleaned = cleaned.replace(
     /(релевантна|релевантность|не задана)\s*\(\s*0[.,]\d+\s*\)/gi,
     "$1",
   );
-  cleaned = cleaned.replace(/\(\s*null\s*\)/gi, "");
+  cleaned = cleaned.replace(/\(\s*null\s*\)/gi, HIDDEN);
   cleaned = cleaned.replace(
     /Наличие\s+(?:fts_flag\s*=\s*(?:true|да)|ВЭД)\s+и\s+ВЭД-направления\s+на\s+Китай/gi,
     "Наличие ВЭД с Китаем",
@@ -91,14 +99,15 @@ export function cleanDisplayText(text: string): string {
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = replaceServiceWords(cleaned);
   cleaned = cleaned.replace(/\(алиас\)/gi, "");
-  cleaned = cleaned.replace(/\([^)]*\b[a-z]+_[a-z0-9_]+\b[^)]*\)/gi, "");
-  cleaned = cleaned.replace(/\(?\bnews_\d+\b\)?/gi, "");
-  cleaned = cleaned.replace(/\b[a-z][a-z0-9_]*\s*=\s*\S+/gi, "");
+  cleaned = cleaned.replace(/\([^)]*\b[a-z]+_[a-z0-9_]+\b[^)]*\)/gi, HIDDEN);
+  cleaned = cleaned.replace(/\(?\bnews_\d+\b\)?/gi, HIDDEN);
+  cleaned = cleaned.replace(/\b[a-z][a-z0-9_]*\s*=\s*\S+/gi, HIDDEN);
   cleaned = cleaned.replace(
     /\b(?:no_analytics|fts_flag|bank_perspective|bank_analytics|needs_data)\b/gi,
-    "",
+    HIDDEN,
   );
   cleaned = cleaned.replace(/\btrue\b/gi, "да").replace(/\bfalse\b/gi, "нет");
+  cleaned = dropHidden(cleaned);
   cleaned = cleaned.replace(
     /(?:^|\s)(?:в|на|по|из|для|с|к|о)\s+(?=не(?:\s|[,.;:—-]|$))/gi,
     " ",
@@ -111,8 +120,18 @@ export function cleanDisplayText(text: string): string {
     .replace(/\s+\)/g, ")")
     .replace(/\s{2,}/g, " ")
     .replace(/\.\s+(?=\[\d+\])/g, " ")
+    .replace(/\s{2,}/g, " ")
     .trim();
-  return maskClientMentions(cleaned)
+  cleaned = maskClientMentions(cleaned);
+  cleaned = lowercaseNe(cleaned);
+  cleaned = decimalComma(cleaned);
+  cleaned = cleaned.replace(/\.\s*(?:impact|эффект)\.\s*$/gim, ".");
+  cleaned = cleaned.replace(/эффект([^.:]*?)не рассчитано/gi, "эффект$1не рассчитан");
+  cleaned = cleaned.replace(
+    /контрагентами компания ([АБВ]) и компания ([АБВ])/gi,
+    "контрагентами — компаниями $1 и $2",
+  );
+  return cleaned
     .split("\n")
     .map((line) => collapseProfileLine(line.trim()))
     .join("\n");
@@ -125,7 +144,27 @@ export function humanStepNote(summary: string | undefined): string | undefined {
   return cleaned;
 }
 
-export function displaySourceTitle(source: Pick<Source, "title" | "type">): string {
+function dropHidden(text: string): string {
+  return text
+    .replace(new RegExp(`${HIDDEN}\\s*(?:[.!;:—-]+\\s*)?Поэтому\\s+`, "gi"), "")
+    .replace(new RegExp(`${HIDDEN}+`, "g"), "");
+}
+
+/** Только слово «НЕ». \\b в JS не видит кириллицу, поэтому граница задана явно. */
+function lowercaseNe(text: string): string {
+  return text.replace(/(?<![A-Za-zА-Яа-яЁё0-9_])НЕ(?![A-Za-zА-Яа-яЁё0-9_])/g, "не");
+}
+
+/** 14.0 → 14,0. Адрес http(s) не меняем. */
+function decimalComma(text: string): string {
+  return text.replace(/https?:\/\/\S+|(\d)\.(\d)/g, (match, whole: string, frac: string) =>
+    whole !== undefined ? `${whole},${frac}` : match,
+  );
+}
+
+export function displaySourceTitle(source: Pick<Source, "id" | "title" | "type">): string {
+  const profile = clientProfileTitle(source);
+  if (profile) return profile;
   const cleaned = cleanDisplayText(source.title ?? "");
   if (!cleaned || cleaned.toLowerCase() === "источник") {
     return TYPE_TITLE[source.type] ?? source.type;

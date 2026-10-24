@@ -1,4 +1,5 @@
 import type { Source } from "@/types/insight";
+import { clientProfileTitle } from "@/utils/client-label";
 import { displaySourceTitle } from "@/utils/display-text";
 
 /** Одинаковые подписи источников схлопываются в первую запись. Номера [n] — уже новые. */
@@ -19,7 +20,8 @@ export function visibleSources(sources: Source[]): VisibleSources {
   const keyToNew = new Map<string, number>();
 
   sources.forEach((source) => {
-    const key = displaySourceTitle(source).trim().toLowerCase();
+    const profile = clientProfileTitle(source);
+    const key = (profile ?? displaySourceTitle(source)).trim().toLowerCase();
     const existing = keyToNew.get(key);
     if (existing) {
       idToNew.set(source.id, existing);
