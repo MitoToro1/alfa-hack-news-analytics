@@ -1,0 +1,24 @@
+[
+    {
+      "insight_id": "ins_001",
+      "title": "ЦБ сохранил ключевую ставку на 14%",
+      "source_type": "external_news",
+      "published_at": "2026-09-11T10:00:00Z",
+      "relevance_score": 0.92,
+      "has_bank_perspective": true,
+      "risks_count": 2,
+      "opportunities_count": 1,
+      "preview": "Период быстрого удешевления кредитов приостановлен. Для компании с кредитным портфелем это означает сохранение финансовой нагрузки."
+    },
+    {
+      "insight_id": "ins_002",
+      "title": "Обзор рынка золота, август 2026",
+      "source_type": "alfa_analytics",
+      "published_at": "2026-09-02T08:00:00Z",
+      "relevance_score": 0.61,
+      "has_bank_perspective": true,
+      "risks_count": 0,
+      "opportunities_count": 2,
+      "preview": "Аналитики Альфа-Банка отмечают рост спроса на защитные активы. Для компании это возможность диверсифицировать казначейский портфель."
+    }
+  ]
