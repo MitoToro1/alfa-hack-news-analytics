@@ -471,6 +471,30 @@ def _normalize_insight_payload(payload, ctx) -> dict:
                 f"impact reset: credit formula detected on non-rate news ({ctx.news.news_id})"
             )
 
+    # 13.4b2 Тематический guard: санкции/налоги/commodities → всегда needs_data
+    impx = insight.get("impact")
+    if isinstance(impx, dict):
+        title_l = (ctx.news.title or "").lower()
+        kw_l = " ".join((ctx.news.keywords or [])).lower()
+        text_l = f"{title_l} {kw_l}"
+        non_impact_topics = {
+            "санкц": "санкции", "налог": "налоги", "минфин": "налоги",
+            "нефт": "commodities", "brent": "commodities", "золот": "commodities",
+            "пошлин": "пошлины",
+        }
+        for marker, topic in non_impact_topics.items():
+            if marker in text_l:
+                if impx.get("amount_rub") is not None:
+                    impx["amount_rub"] = None
+                    impx["formula"] = None
+                    impx["needs_data"] = True
+                    impx["data_required_hint"] = impx.get("data_required_hint") or (
+                        f"Для {topic} нужны специфичные данные: доля контрактов/расходов, "
+                        "объём платежей под риском, структура закупок. Кредитная формула неприменима."
+                    )
+                    ctx.warnings.append(f"impact reset: topic={topic} not suitable for credit/deposit formula")
+                break
+
     # 13.4c Если в RAG все чанки score=0 (fallback без keyword-match),
     #       никакой "позиции банка" по теме нет — bp=null, status=partial.
     #       Текст, который LLM вставила в bp.analysis, переносим в warnings,
@@ -487,6 +511,76 @@ def _normalize_insight_payload(payload, ctx) -> dict:
                 )
         insight["bank_perspective"] = None
         out["status"] = "partial"
+
+    # 13.4d Заменяем внутренние id на человекочитаемые названия компаний
+    COMPANY_MAP = {
+        "SYN_1": "Компания А (оптовая торговля)",
+        "SYN_2": "Компания Б (IT-дистрибуция)",
+        "SYN_3": "Компания В (строительство)",
+    }
+
+    def _replace_syn(text):
+        if not isinstance(text, str):
+            return text
+        for syn, name in COMPANY_MAP.items():
+            text = text.replace(syn, name)
+        return text
+
+    def _deep_replace(obj):
+        if isinstance(obj, str):
+            return _replace_syn(obj)
+        if isinstance(obj, list):
+            return [_deep_replace(x) for x in obj]
+        if isinstance(obj, dict):
+            # citations не трогаем — там должны остаться source id (news_006, client_context, ...)
+            return {
+                k: (v if k == "citations" else _deep_replace(v))
+                for k, v in obj.items()
+            }
+        return obj
+
+    if isinstance(insight.get("client_context"), dict):
+        insight["client_context"]["company_name"] = _replace_syn(
+            insight["client_context"].get("company_name", "")
+        )
+    for key in ["interpretation", "impact", "impact_chain", "ai_summary", "event", "relevance"]:
+        if key in insight:
+            insight[key] = _deep_replace(insight[key])
+    if isinstance(insight.get("bank_perspective"), dict):
+        insight["bank_perspective"] = _deep_replace(insight["bank_perspective"])
+    for src in (insight.get("sources") or []):
+        if isinstance(src, dict):
+            src["title"] = _replace_syn(src.get("title", ""))
+            if src.get("snippet"):
+                src["snippet"] = _replace_syn(src["snippet"])
+
+    # 13.4e Чистим impact_chain: только dict с (step, title, description); fallback при нехватке
+    chain = insight.get("impact_chain")
+    if isinstance(chain, list):
+        clean = []
+        for item in chain:
+            if not isinstance(item, dict):
+                continue
+            title = item.get("title") or item.get("description")
+            if not title or not isinstance(title, str) or not title.strip():
+                continue
+            clean.append({
+                "step": int(item.get("step") or (len(clean) + 1)),
+                "title": str(title)[:120],
+                "description": str(item.get("description") or item.get("title") or "")[:300],
+            })
+        if len(clean) >= 2:
+            insight["impact_chain"] = clean[:3]
+        else:
+            # fallback: 3-шаговая заглушка из контекста
+            insight["impact_chain"] = [
+                {"step": 1, "title": "Событие",
+                 "description": ctx.news.title or "Новость"},
+                {"step": 2, "title": "Контекст клиента",
+                 "description": f"Отрасль: {ctx.profile.industry}"},
+                {"step": 3, "title": "Требуется оценка",
+                 "description": "Недостаточно данных для построения цепочки"},
+            ]
 
     # 13.5 Гарантируем наличие "text" в каждом Section (для actions/risks/opportunities)
     #     Модели иногда возвращают {action, owner, horizon} или {step, title, description}
@@ -524,6 +618,24 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     for k in ("risks", "opportunities", "actions"):
         for item in (interp2.get(k) or []):
             _ensure_text(item)
+
+    # 14. ФИНАЛЬНАЯ чистка citations — гарантия traceability
+    final_valid = {s.get("id") for s in (insight.get("sources") or []) if isinstance(s, dict) and s.get("id")}
+    def _final_clean(sec):
+        if isinstance(sec, dict) and "citations" in sec:
+            cits = sec.get("citations") or []
+            if not isinstance(cits, list):
+                cits = []
+            sec["citations"] = [c for c in cits if isinstance(c, str) and c in final_valid]
+    if isinstance(interp2.get("why_it_matters"), dict):
+        _final_clean(interp2["why_it_matters"])
+    for k in ("risks", "opportunities", "actions"):
+        for item in (interp2.get(k) or []):
+            _final_clean(item)
+    _final_clean(insight.get("ai_summary"))
+    for step in (insight.get("impact_chain") or []):
+        if isinstance(step, dict) and "citations" in step:
+            _final_clean(step)
 
     return out
 
