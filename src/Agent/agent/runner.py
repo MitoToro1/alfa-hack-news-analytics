@@ -251,8 +251,9 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         insight["bank_perspective"] = None
 
     # 8.1 ФОРСИРУЕМ bank_perspective, если аналитика реально была в контексте (RAG)
-    if insight.get("bank_perspective") is None and ctx.analytics:
-        top_chunk = ctx.analytics[0]
+    relevant_chunks = [c for c in ctx.analytics if c.score > 0]
+    if insight.get("bank_perspective") is None and relevant_chunks:
+        top_chunk = relevant_chunks[0]
         insight["bank_perspective"] = {
             "analysis": top_chunk.snippet,
             "source_url": None,
@@ -422,6 +423,16 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         _clean_sec_final(step)
     _clean_sec_final(insight.get("ai_summary"))
 
+    # 13.4a Coerce impact fields: DeepSeek иногда ставит None для type/period/amount
+    imp0 = insight.get("impact")
+    if isinstance(imp0, dict):
+        if imp0.get("type") is None or imp0.get("type") not in ("risk", "opportunity", "neutral"):
+            imp0["type"] = "neutral"
+        if imp0.get("period") is None:
+            imp0["period"] = "квартал"
+        if imp0.get("needs_data") is None:
+            imp0["needs_data"] = imp0.get("amount_rub") is None
+
     # 13.4b Guard: кредитная формула применима только к rate/policy-новостям
     imp = insight.get("impact")
     if isinstance(imp, dict):
@@ -459,6 +470,23 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             ctx.warnings.append(
                 f"impact reset: credit formula detected on non-rate news ({ctx.news.news_id})"
             )
+
+    # 13.4c Если в RAG все чанки score=0 (fallback без keyword-match),
+    #       никакой "позиции банка" по теме нет — bp=null, status=partial.
+    #       Текст, который LLM вставила в bp.analysis, переносим в warnings,
+    #       чтобы не потерять полезный контекст ("ближайшее — не про это").
+    if ctx.analytics and all((c.score or 0) == 0 for c in ctx.analytics):
+        bp_now = insight.get("bank_perspective")
+        if isinstance(bp_now, dict) and bp_now.get("analysis"):
+            note = bp_now["analysis"].strip()
+            if note:
+                out.setdefault("warnings", [])
+                out["warnings"].append(
+                    "В корпусе ЦМИ нет материалов по теме; ближайший контекст: "
+                    + note[:300]
+                )
+        insight["bank_perspective"] = None
+        out["status"] = "partial"
 
     # 13.5 Гарантируем наличие "text" в каждом Section (для actions/risks/opportunities)
     #     Модели иногда возвращают {action, owner, horizon} или {step, title, description}

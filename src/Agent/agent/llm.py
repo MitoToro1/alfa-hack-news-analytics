@@ -136,6 +136,7 @@ class MockLLMClient(LLMClient):
         news = ctx.news
         rank = ctx.rank_result
         analytics = ctx.analytics
+        relevant = [c for c in analytics if c.score > 0]
 
         sources: list[dict] = []
         src_map: dict[str, str] = {}
@@ -153,7 +154,7 @@ class MockLLMClient(LLMClient):
         )
         src_map[news.news_id] = news_src_id
 
-        for i, chunk in enumerate(analytics, start=2):
+        for i, chunk in enumerate(relevant, start=2):
             cid = f"src_{i}"
             sources.append(
                 {
@@ -177,7 +178,7 @@ class MockLLMClient(LLMClient):
         )
         why = {"text": why_text, "claim_type": "ai_inference", "citations": [news_src_id]}
 
-        analytics_srcs = [src_map[c.chunk_id] for c in analytics]
+        analytics_srcs = [src_map[c.chunk_id] for c in relevant]
         risks: list[dict] = []
         if "Кредит" in profile.products:
             risks.append(
@@ -205,7 +206,7 @@ class MockLLMClient(LLMClient):
             ]
 
         opportunities: list[dict] = []
-        if "Кредит" in profile.products and analytics:
+        if "Кредит" in profile.products and relevant:
             opportunities.append(
                 {
                     "text": "Есть окно для фиксации ставки по текущим обязательствам до следующего заседания.",
@@ -239,8 +240,8 @@ class MockLLMClient(LLMClient):
         ]
 
         bank_perspective = None
-        if analytics:
-            top = analytics[0]
+        if relevant:
+            top = relevant[0]
             bank_perspective = {
                 "analysis": top.snippet,
                 "source_url": None,

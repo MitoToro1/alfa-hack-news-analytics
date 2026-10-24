@@ -33,11 +33,25 @@ def _score(query: str, item: dict) -> float:
 
 
 async def search_alfa_analytics(query: str, limit: int = 3) -> list[AnalyticsChunk]:
+    """Keyword retrieval с fallback на полный корпус.
+
+    Логика:
+    1. Пытаемся найти чанки по keyword-match (токены запроса).
+    2. Если нашли — возвращаем топ-N по score.
+    3. Если НЕ нашли (новая/незнакомая новость от жюри) — отдаём все чанки
+       с score=0. LLM-интерпретатор сам выберет релевантные или честно
+       скажет "в корпусе нет подходящего материала".
+    """
     raw = _load_analytics()
+    if not raw:
+        return []
     scored = []
     for item in raw:
         score = _score(query, item)
         scored.append(AnalyticsChunk.model_validate({**item, "score": score}))
-    scored = [c for c in scored if c.score > 0]
-    scored.sort(key=lambda c: c.score, reverse=True)
+    matched = [c for c in scored if c.score > 0]
+    if matched:
+        matched.sort(key=lambda c: c.score, reverse=True)
+        return matched[:limit]
+    # Fallback: возвращаем все чанки (корпус маленький, LLM разберётся)
     return scored[:limit]
