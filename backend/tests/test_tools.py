@@ -56,3 +56,16 @@ def test_search_analytics_rate():
     assert len(chunks) >= 1
     assert any("ставк" in c.title.lower() for c in chunks)
     assert chunks[0].score > 0
+
+
+def test_rate_news_does_not_attach_gold_review():
+    chunks = _run(search_alfa_analytics("Банк России сохранил ключевую ставку"))
+    titles = [c.title.lower() for c in chunks]
+    assert titles
+    assert all("золот" not in title for title in titles)
+    assert any("ставк" in title for title in titles)
+
+
+def test_oil_news_without_cmi_material_attaches_nothing():
+    chunks = _run(search_alfa_analytics("Цены на нефть Brent выросли"))
+    assert chunks == []
