@@ -44,19 +44,27 @@ export function FeedbackButtons({
   const raw = useSyncExternalStore(subscribeFeedback, getSnapshot, emptySnapshot);
   const saved = insightId ? parseFeedback(raw) : null;
 
-  // Карточки ленты без id не пишем в хранилище: выбор только до ухода со страницы.
+  // Пока пользователь не нажал, показываем то, что уже лежит в localStorage.
+  const scopeKey = `${clientId ?? ""}:${insightId ?? ""}`;
+  const [scope, setScope] = useState(scopeKey);
+  const [picked, setPicked] = useState(false);
   const [localVote, setLocalVote] = useState<FeedbackVote | null>(null);
   const [localReason, setLocalReason] = useState<FeedbackReason | null>(null);
-  const vote = insightId ? (saved?.vote ?? null) : localVote;
-  const reason = insightId ? (saved?.reason ?? null) : localReason;
+  if (scope !== scopeKey) {
+    setScope(scopeKey);
+    setPicked(false);
+    setLocalVote(null);
+    setLocalReason(null);
+  }
+  const vote = scope === scopeKey && picked ? localVote : (saved?.vote ?? null);
+  const reason = scope === scopeKey && picked ? localReason : (saved?.reason ?? null);
 
   function apply(nextVote: FeedbackVote | null, nextReason: FeedbackReason | null) {
-    if (insightId) {
-      saveFeedback({ insightId, clientId, vote: nextVote, reason: nextReason });
-      return;
-    }
+    setPicked(true);
     setLocalVote(nextVote);
     setLocalReason(nextReason);
+    if (!insightId) return;
+    saveFeedback({ insightId, clientId, vote: nextVote, reason: nextReason });
   }
 
   function onVote(next: FeedbackVote) {
@@ -68,19 +76,19 @@ export function FeedbackButtons({
   }
 
   function onReason(next: FeedbackReason) {
-    apply("not_for_us", reason === next ? null : next);
+    apply("down", reason === next ? null : next);
   }
 
   return (
-    <div className={className}>
+    <div className={cn(className, "relative z-20")}>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          aria-pressed={vote === "useful"}
-          onClick={() => onVote("useful")}
+          aria-pressed={vote === "up"}
+          onClick={() => onVote("up")}
           className={cn(
             BASE,
-            vote === "useful"
+            vote === "up"
               ? "bg-opportunity text-white"
               : "bg-opportunity-soft text-opportunity hover:brightness-95",
           )}
@@ -89,11 +97,11 @@ export function FeedbackButtons({
         </button>
         <button
           type="button"
-          aria-pressed={vote === "not_for_us"}
-          onClick={() => onVote("not_for_us")}
+          aria-pressed={vote === "down"}
+          onClick={() => onVote("down")}
           className={cn(
             BASE,
-            vote === "not_for_us"
+            vote === "down"
               ? "bg-foreground text-background"
               : cn(
                   "text-foreground hover:brightness-95",
@@ -105,7 +113,7 @@ export function FeedbackButtons({
         </button>
       </div>
 
-      {vote === "not_for_us" ? (
+      {vote === "down" ? (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Почему не про нас">
           {FEEDBACK_REASONS.map((item) => (
             <button
@@ -130,7 +138,7 @@ export function FeedbackButtons({
       ) : null}
 
       {vote ? (
-        <p className="mt-2 text-xs text-muted-foreground">Спасибо, учтём в ленте</p>
+        <p className="mt-2 text-xs text-muted-foreground">Спасибо, учтём</p>
       ) : null}
     </div>
   );

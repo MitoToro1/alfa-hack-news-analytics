@@ -2,7 +2,7 @@
 // Сейчас пишем в localStorage. Когда появится эндпоинт команды,
 // вызывать его отсюда же — компоненты не менять.
 
-export type FeedbackVote = "useful" | "not_for_us";
+export type FeedbackVote = "up" | "down";
 
 export type FeedbackReason = "not_my_industry" | "already_know" | "not_interesting";
 
@@ -21,6 +21,8 @@ export interface FeedbackPayload {
 
 interface StoredFeedback {
   vote: FeedbackVote;
+  /** Когда нажали, ISO-строка. */
+  at: string;
   reason: FeedbackReason | null;
 }
 
@@ -61,7 +63,14 @@ export function feedbackSnapshot(insightId?: string, clientId?: string): string 
 }
 
 function isVote(value: unknown): value is FeedbackVote {
-  return value === "useful" || value === "not_for_us";
+  return value === "up" || value === "down";
+}
+
+function voteFromStored(value: unknown): FeedbackVote | null {
+  if (isVote(value)) return value;
+  if (value === "useful") return "up";
+  if (value === "not_for_us") return "down";
+  return null;
 }
 
 function isReason(value: unknown): value is FeedbackReason {
@@ -74,10 +83,14 @@ export function parseFeedback(raw: string): StoredFeedback | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    const vote = (parsed as { vote?: unknown }).vote;
-    const reason = (parsed as { reason?: unknown }).reason;
-    if (!isVote(vote)) return null;
-    return { vote, reason: isReason(reason) ? reason : null };
+    const record = parsed as { vote?: unknown; at?: unknown; reason?: unknown };
+    const vote = voteFromStored(record.vote);
+    if (!vote) return null;
+    return {
+      vote,
+      at: typeof record.at === "string" ? record.at : "",
+      reason: isReason(record.reason) ? record.reason : null,
+    };
   } catch {
     return null;
   }
@@ -94,7 +107,8 @@ export function saveFeedback(payload: FeedbackPayload): void {
     } else {
       const stored: StoredFeedback = {
         vote: payload.vote,
-        reason: payload.vote === "not_for_us" ? payload.reason : null,
+        at: new Date().toISOString(),
+        reason: payload.vote === "down" ? payload.reason : null,
       };
       localStorage.setItem(key, JSON.stringify(stored));
     }

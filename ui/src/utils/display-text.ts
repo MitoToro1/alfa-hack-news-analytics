@@ -158,9 +158,22 @@ export function cleanDisplayText(text: string): string {
     "",
   );
   cleaned = cleaned.replace(/[ \t]{2,}/g, " ").replace(/[ \t]+([.,])/g, "$1").trim();
-  return cleaned
+  return dropEmptiedLabelLines(text, cleaned)
     .split("\n")
     .map((line) => collapseProfileLine(line.trim()))
+    .join("\n");
+}
+
+/**
+ * Строка, которая была меткой и стала пустой, убирается.
+ * Пустая строка между абзацами, которая и была пустой, остаётся.
+ */
+function dropEmptiedLabelLines(original: string, cleaned: string): string {
+  const source = original.split("\n");
+  const lines = cleaned.split("\n");
+  if (source.length !== lines.length) return cleaned;
+  return lines
+    .filter((line, index) => line.trim() !== "" || source[index].trim() === "")
     .join("\n");
 }
 
