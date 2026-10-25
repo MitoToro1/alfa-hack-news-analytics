@@ -215,6 +215,9 @@ export async function createArbitraryInsight(
       body: JSON.stringify(input),
       signal: controller.signal,
     });
+    if (res.status === 504) {
+      throw new Error("Агент не успел за отведённое время. Попробуйте ещё раз");
+    }
     if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
     const payload: unknown = await res.json();
     if (!payload || typeof payload !== "object") throw new Error("Пустой ответ сервера");

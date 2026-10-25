@@ -64,6 +64,11 @@ const GENITIVE_BEFORE = new Set([
   "продаж",
   "выручки",
   "долга",
+  "цепочки",
+  "новостроек",
+  "расходов",
+  "линиям",
+  "профилем",
   "прибыль",
   "выручка",
   "расходы",
@@ -204,12 +209,20 @@ function shortenLabeledCompany(text: string): string {
 }
 
 function fixCompanyCapitalization(text: string): string {
-  return text.replace(
+  const lowered = text.replace(
     /Компани(?:я|и|ей|ю) [АБВ](?!\s*\()/g,
     (match, offset: number, whole: string) => {
       const before = whole.slice(0, offset);
       if (isSentenceStart(before)) return match;
       return match.charAt(0).toLowerCase() + match.slice(1);
+    },
+  );
+  return lowered.replace(
+    /Для(?=\s+компани(?:я|и|ей|ю)\s+[АБВ])/g,
+    (match, offset: number, whole: string) => {
+      const before = whole.slice(0, offset);
+      if (isSentenceStart(before)) return match;
+      return "для";
     },
   );
 }
