@@ -94,7 +94,8 @@ function collapseProfileLine(line: string): string {
 /** Скрывает служебные коды в тексте на экране. JSON не меняется. */
 export function cleanDisplayText(text: string): string {
   if (!text) return "";
-  let cleaned = formatLargeAmounts(text);
+  let cleaned = text.replace(/\blow_(?:_+|relevance_)score\b[ \t]*:[ \t]*/gi, "Релевантность ");
+  cleaned = formatLargeAmounts(cleaned);
   cleaned = cleaned.replace(/\bloan_portfolio_rub\b/gi, "кредитный портфель");
   cleaned = cleaned.replace(/\bloan_floating_rate_share\b/gi, "доля плавающей ставки");
   cleaned = cleaned.replace(/\bai_inference\b/gi, "вывод AI");
@@ -111,7 +112,6 @@ export function cleanDisplayText(text: string): string {
     /\b(?:matched_features|reasoning|impact|fact)\b[ \t]*[:—–-][ \t]*/gi,
     "",
   );
-  cleaned = cleaned.replace(/\blow__score\b[ \t]*:[ \t]*/gi, "Релевантность ");
   cleaned = cleaned.replace(
     /\b(?!SYN_\d)[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b[ \t]*[:—–-][ \t]*/gi,
     "",
