@@ -135,7 +135,7 @@ export function cleanDisplayText(text: string): string {
     /\(?\s*relevance(?:\.score)?\s*=?\s*[0-9.,]*\s*\)?\.?\s*(—\s*)?/gi,
     "",
   );
-  cleaned = cleaned.replace(/\s{2,}/g, " ").replace(/\s+([.,])/g, "$1").trim();
+  cleaned = cleaned.replace(/[ \t]{2,}/g, " ").replace(/[ \t]+([.,])/g, "$1").trim();
   return cleaned
     .split("\n")
     .map((line) => collapseProfileLine(line.trim()))
