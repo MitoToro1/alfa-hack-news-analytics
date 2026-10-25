@@ -5,7 +5,7 @@ import pytest
 from types import SimpleNamespace
 
 from agent.llm import MockLLMClient
-from agent.runner import AgentError, AgentRunner, _is_rate_news
+from agent.runner import AgentError, AgentRunner, _apply_fresh_rate_amount, _is_rate_news
 from agent.state import AgentState
 from schemas.insight import InsightDetail
 
@@ -96,3 +96,25 @@ def test_unknown_news_raises():
 def test_bank_of_russia_title_is_rate_news():
     news = SimpleNamespace(title="Банк России сохранил ключевую ставку", keywords=[])
     assert _is_rate_news(news) is True
+
+
+def test_assumption_warning_not_duplicated():
+    news = SimpleNamespace(
+        title="Банк России сохранил ключевую ставку",
+        summary="Банк России сохранил ключевую ставку на 14%",
+        body="",
+        keywords=["ставка"],
+    )
+    profile = SimpleNamespace(
+        loan_portfolio_rub=1_200_000_000,
+        loan_floating_rate_share=1.0,
+        deposit_balance_rub=0,
+    )
+    insight = {
+        "impact": {"amount_rub": None, "needs_data": True, "type": "neutral"},
+        "relevance": {"score": 0.9},
+    }
+    ctx = SimpleNamespace(news=news, profile=profile)
+    warnings = ["Отклонение ставки 2 п.п. — модельное Допущение аналитика"]
+    _apply_fresh_rate_amount(insight, ctx, warnings)
+    assert sum("допущ" in item.lower() for item in warnings) == 1

@@ -211,7 +211,8 @@ def _apply_fresh_rate_amount(insight: dict, ctx, warnings: list) -> None:
         impact["type"] = "neutral"
     delta_text = "2 п.п. (ожидаемое снижение не состоялось)" if assumed else f"{delta:g} п.п."
     impact["formula"] = f"{_fmt_money(base)} ({kind}) × {delta_text} / 100 / 4"
-    if assumed and _ASSUMPTION_WARNING not in warnings:
+    already = any("допущ" in str(item).lower() for item in warnings)
+    if assumed and not already:
         warnings.append(_ASSUMPTION_WARNING)
 
 
