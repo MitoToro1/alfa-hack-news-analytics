@@ -59,3 +59,11 @@
 - SYN_2 = «Компания Б (IT-дистрибуция)»
 - SYN_3 = «Компания В (строительство)»
 Используй эти названия в текстах (why_it_matters, risks, opportunities, actions, ai_summary, impact_chain), а не внутренние id SYN_N. В citations и sources.id оставляй исходные id.
+
+СТРОГИЕ ПРАВИЛА ЯЗЫКА (КРИТИЧНО):
+- В полях ai_summary, why_it_matters, risks, opportunities, actions пиши ТОЛЬКО на бизнес-языке.
+- НЕ используй технические термины: impact, formula, needs_data, ai_inference, bank_analytics, скор, JSON, RAG.
+- Вместо "impact.formula" пиши "расчет" или "оценка".
+- Вместо "needs_data=true" пиши "не хватает данных".
+- Вместо "ai_inference" пиши просто вывод.
+- Текст должен быть понятен генеральному директору, а не программисту.

@@ -880,8 +880,17 @@ class AgentRunner:
             payload = _normalize_plan_payload(extract_json(text), ctx)
             plan = AgentPlan.model_validate(payload)
         except Exception as exc:
-            print(f"\n[DEBUG] RAW LLM OUTPUT (plan):\n{text}\n", flush=True)
-            raise AgentError(f"План не прошёл валидацию: {exc}", ctx) from exc
+            print(f"[WARN] Plan validation failed: {exc}. Using default plan.", flush=True)
+            payload = {
+                "plan_id": f"plan_{ctx.client_id}_{ctx.news_id}",
+                "goal": f"Оценить влияние на клиента {ctx.client_id}",
+                "steps": [
+                    {"step_id": 1, "tool": "get_company_profile", "args": {"client_id": ctx.client_id}, "purpose": "профиль"},
+                    {"step_id": 2, "tool": "get_counterparties", "args": {"client_id": ctx.client_id}, "purpose": "связи"},
+                    {"step_id": 3, "tool": "search_alfa_analytics", "args": {"query": ""}, "purpose": "аналитика"}
+                ]
+            }
+            plan = AgentPlan.model_validate(payload)
         ctx.plan = plan
         self._record(ctx, started, f"plan:{len(plan.steps)} steps", llm_usage=usage)
         ctx.state = AgentState.FETCH_PROFILE

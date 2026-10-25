@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -51,7 +52,7 @@ REQUIRED_ENV = (
     "LLM_MODEL_INTERPRET",
     "LLM_MODEL_CRITIC",
 )
-AGENT_TIMEOUT_SEC = 90.0
+AGENT_TIMEOUT_SEC = 150.0
 CHAT_TIMEOUT_SEC = 60.0
 CACHE_DIR = PROJECT_ROOT / "evals" / "insights"
 
@@ -60,6 +61,50 @@ _runner: AgentRunner | None = None
 _cache: dict[str, dict] = {}
 _by_event: dict[tuple[str, str], str] = {}
 _agent_lock = asyncio.Lock()
+
+
+
+
+def _sanitize_text(text: str) -> str:
+    """Убирает технический жаргон из ответов для пользователя."""
+    if not isinstance(text, str):
+        return text
+    replacements = [
+        ("impact.formula", "расчет"),
+        ("impact.formula:", "расчет:"),
+        ("needs_data=true", "не хватает данных"),
+        ("needs_data=False", ""),
+        ("needs_data: true", "не хватает данных"),
+        ("needs_data: false", ""),
+        ("needs_data", "нехватка данных"),
+        ("ai_inference", "вывод"),
+        ("bank_analytics", "аналитика банка"),
+        ("claim_type", ""),
+        ("RAG", ""),
+        ("JSON", ""),
+    ]
+    for old, new in replacements:
+        text = text.replace(old, new)
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"\(\s*\)", "", text)
+    return text.strip()
+
+
+def _sanitize_insight(insight_data: dict) -> dict:
+    """Применяет sanitize ко всем текстовым полям инсайта."""
+    ins = insight_data.get("insight", {})
+    if isinstance(ins.get("ai_summary"), dict):
+        ins["ai_summary"]["text"] = _sanitize_text(ins["ai_summary"].get("text", ""))
+    interp = ins.get("interpretation", {})
+    if isinstance(interp.get("why_it_matters"), dict):
+        interp["why_it_matters"]["text"] = _sanitize_text(interp["why_it_matters"].get("text", ""))
+    for k in ("risks", "opportunities", "actions"):
+        for item in interp.get(k, []):
+            if isinstance(item, dict):
+                item["text"] = _sanitize_text(item.get("text", ""))
+    if isinstance(ins.get("impact"), dict):
+        ins["impact"]["formula"] = None
+    return insight_data
 
 
 def _missing_env() -> list[str]:
@@ -110,7 +155,11 @@ def _warm_cache() -> int:
             if not (iid and cid and nid):
                 log.warning("Skip %s: missing id fields", p.name)
                 continue
-            _cache[iid] = {"full": data, "trace": _fake_cached_trace(iid)}
+            real_trace = data.get("trace")
+            if not real_trace:
+                real_trace = _fake_cached_trace(iid)
+            data = _sanitize_insight(data)
+            _cache[iid] = {"full": data, "trace": real_trace, "source": "preloaded"}
             _by_event[(cid, nid)] = iid
             count += 1
         except Exception as exc:  # noqa: BLE001
@@ -201,6 +250,10 @@ def get_insights_feed(client_id: str):
 
     feed = []
     for iid, cached in _cache.items():
+        # Показываем в ленте ТОЛЬКО предзагруженные (12 базовых кейсов),
+        # а не результаты /check или одиночных запросов
+        if cached.get("source") != "preloaded":
+            continue
         data = cached["full"]
         ins = data.get("insight", {})
         if ins.get("client_context", {}).get("client_id") == client_id:
@@ -294,7 +347,7 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
     # Скрываем формулу от фронтенда
     if "impact" in full.get("insight", {}) and full["insight"]["impact"]:
         full["insight"]["impact"]["formula"] = None
-    _cache[iid] = {"full": full, "trace": trace}
+    _cache[iid] = {"full": full, "trace": trace, "source": "generated"}
     _by_event[key] = iid
     log.info("Agent done, cached %s", iid)
     return {**full, "trace": trace}
@@ -333,7 +386,7 @@ async def arbitrary(payload: ArbitraryRequest):
     # Скрываем формулу от фронтенда
     if "impact" in full.get("insight", {}) and full["insight"]["impact"]:
         full["insight"]["impact"]["formula"] = None
-    _cache[iid] = {"full": full, "trace": trace}
+    _cache[iid] = {"full": full, "trace": trace, "source": "arbitrary"}
     return {**full, "trace": trace}
 
 

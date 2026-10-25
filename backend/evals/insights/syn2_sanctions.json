@@ -215,5 +215,126 @@
         "snippet": "Выручка: 18000000000.0 руб., Продукты: РКО, Банковские гарантии"
       }
     ]
-  }
+  },
+  "trace": [
+    {
+      "state": "load_news",
+      "label_ru": "Загрузка новости",
+      "icon": "inbox",
+      "duration_ms": 7,
+      "summary": "get_news_by_id",
+      "tools_called": [
+        "get_news_by_id"
+      ],
+      "llm_usage": {},
+      "index": 0,
+      "started_at": "2026-10-25T13:27:45.787919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "plan",
+      "label_ru": "Планирование анализа",
+      "icon": "compass",
+      "duration_ms": 6736,
+      "summary": "plan:3 steps",
+      "tools_called": [],
+      "llm_usage": {
+        "model": "google/gemma-4-26b-a4b-it",
+        "purpose": "plan",
+        "input_tokens": 405,
+        "output_tokens": 190,
+        "cost_rub": 0.0441,
+        "attempt": 1
+      },
+      "index": 1,
+      "started_at": "2026-10-25T13:27:45.794919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "fetch_profile",
+      "label_ru": "Загрузка профиля клиента",
+      "icon": "building",
+      "duration_ms": 9,
+      "summary": "get_company_profile, get_counterparties",
+      "tools_called": [
+        "get_company_profile",
+        "get_counterparties"
+      ],
+      "llm_usage": {},
+      "index": 2,
+      "started_at": "2026-10-25T13:27:52.530919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "fetch_analytics",
+      "label_ru": "Поиск аналитики Альфа-Банка",
+      "icon": "library",
+      "duration_ms": 11,
+      "summary": "analytics:0",
+      "tools_called": [
+        "search_alfa_analytics"
+      ],
+      "llm_usage": {},
+      "index": 3,
+      "started_at": "2026-10-25T13:27:52.539919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "rank",
+      "label_ru": "Оценка релевантности",
+      "icon": "scales",
+      "duration_ms": 3601,
+      "summary": "score computed",
+      "tools_called": [],
+      "llm_usage": {
+        "model": "google/gemma-4-26b-a4b-it",
+        "purpose": "rank",
+        "input_tokens": 669,
+        "output_tokens": 104,
+        "cost_rub": 0.035,
+        "attempt": 1
+      },
+      "index": 4,
+      "started_at": "2026-10-25T13:27:52.550919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "interpret",
+      "label_ru": "Формирование инсайта",
+      "icon": "brain",
+      "duration_ms": 21725,
+      "summary": "status: ok",
+      "tools_called": [],
+      "llm_usage": {
+        "model": "deepseek/deepseek-v4.1-flash",
+        "purpose": "interpret",
+        "input_tokens": 3111,
+        "output_tokens": 1956,
+        "cost_rub": 1.1647,
+        "attempt": 1
+      },
+      "index": 5,
+      "started_at": "2026-10-25T13:27:56.151919+00:00",
+      "result_status": "ok"
+    },
+    {
+      "state": "critic",
+      "label_ru": "Самопроверка",
+      "icon": "search-check",
+      "duration_ms": 1898,
+      "summary": "ok=True",
+      "tools_called": [],
+      "llm_usage": {
+        "model": "google/gemma-4-26b-a4b-it",
+        "purpose": "critic",
+        "input_tokens": 2360,
+        "output_tokens": 42,
+        "cost_rub": 0.1176,
+        "attempt": 1
+      },
+      "index": 6,
+      "started_at": "2026-10-25T13:28:17.876919+00:00",
+      "result_status": "ok"
+    }
+  ]
 }
