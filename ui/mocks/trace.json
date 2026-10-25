@@ -1,0 +1,65 @@
+[
+  {
+    "state": "load_news",
+    "started_at": "2026-09-11T10:05:00Z",
+    "duration_ms": 420,
+    "summary": "Нашёл новость «ЦБ сохранил ключевую ставку на 14%».",
+    "result_status": "ok",
+    "tools_called": ["news_store.get"],
+    "llm_usage": {}
+  },
+  {
+    "state": "plan",
+    "started_at": "2026-09-11T10:05:00Z",
+    "duration_ms": 1100,
+    "summary": "Решил проверить, как ставка влияет на кредитную нагрузку и график заимствований.",
+    "result_status": "ok",
+    "tools_called": [],
+    "llm_usage": { "model": "deepseek-v4.1-flash", "prompt_tokens": 412, "completion_tokens": 96 }
+  },
+  {
+    "state": "fetch_profile",
+    "started_at": "2026-09-11T10:05:01Z",
+    "duration_ms": 650,
+    "summary": "Профиль компании: оптовая торговля, используются кредит и РКО.",
+    "result_status": "ok",
+    "tools_called": ["client_profile.get"],
+    "llm_usage": {}
+  },
+  {
+    "state": "fetch_analytics",
+    "started_at": "2026-09-11T10:05:02Z",
+    "duration_ms": 900,
+    "summary": "Нашёл материал Альфа-Банка: риторика регулятора стала жёстче, высокие ставки сохранятся дольше.",
+    "result_status": "ok",
+    "tools_called": ["analytics_search"],
+    "llm_usage": {}
+  },
+  {
+    "state": "rank",
+    "started_at": "2026-09-11T10:05:03Z",
+    "duration_ms": 540,
+    "summary": "Важность для компании высокая: оценка 0,92.",
+    "result_status": "ok",
+    "tools_called": [],
+    "llm_usage": {}
+  },
+  {
+    "state": "interpret",
+    "started_at": "2026-09-11T10:05:03Z",
+    "duration_ms": 2300,
+    "summary": "Сформулировал риски, возможности и действия на основе новости и аналитики банка.",
+    "result_status": "ok",
+    "tools_called": [],
+    "llm_usage": { "model": "deepseek-v4.1-flash", "prompt_tokens": 1830, "completion_tokens": 410 }
+  },
+  {
+    "state": "critic",
+    "started_at": "2026-09-11T10:05:06Z",
+    "duration_ms": 1300,
+    "summary": "Проверил: каждый вывод опирается на источник, противоречий не найдено.",
+    "result_status": "ok",
+    "tools_called": [],
+    "llm_usage": { "model": "deepseek-v4.1-flash", "prompt_tokens": 960, "completion_tokens": 120 }
+  }
+]
