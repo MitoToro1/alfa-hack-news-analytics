@@ -253,6 +253,140 @@ def _drop_irrelevant_bank_view(insight: dict, out: dict) -> None:
     _strip_citations(insight, dropped)
 
 
+def _chunk_field(chunk, name):
+    if isinstance(chunk, dict):
+        return chunk.get(name)
+    return getattr(chunk, name, None)
+
+
+def _cmi_chunks(ctx) -> list:
+    """Чанки из прогона, затем корпус ЦМИ — чтобы найти материал по id или заголовку."""
+    chunks = [chunk for chunk in (getattr(ctx, "analytics", None) or [])]
+    try:
+        from tools.analytics import _load_analytics
+        catalog = _load_analytics()
+    except Exception:
+        catalog = []
+    return chunks + [item for item in catalog if isinstance(item, dict)]
+
+
+def _bank_source_record(chunk, source_id: str | None = None) -> dict | None:
+    chunk_id = _chunk_field(chunk, "chunk_id")
+    cid = source_id or (chunk_id.strip() if isinstance(chunk_id, str) else "")
+    title = _chunk_field(chunk, "title")
+    if not isinstance(cid, str) or not cid.strip():
+        return None
+    if not isinstance(title, str) or not title.strip():
+        return None
+    published = _chunk_field(chunk, "published_at")
+    if hasattr(published, "isoformat"):
+        published = published.isoformat()
+    elif not isinstance(published, str) or not published.strip():
+        published = None
+    snippet = _chunk_field(chunk, "snippet") or ""
+    url = _chunk_field(chunk, "url")
+    if not isinstance(url, str) or not url.strip() or "example.com" in url:
+        url = None
+    return {
+        "id": cid.strip(),
+        "type": "bank_analytics",
+        "title": title.strip(),
+        "url": url,
+        "published_at": published,
+        "snippet": snippet if isinstance(snippet, str) else "",
+    }
+
+
+def _ensure_bank_source_listed(insight: dict, ctx) -> None:
+    """Если позиция или пункт «Банк» опирается на материал ЦМИ, он есть в sources."""
+    if _relevance_score(insight) == 0:
+        return
+    sources = insight.get("sources")
+    if not isinstance(sources, list):
+        sources = []
+        insight["sources"] = sources
+    present_ids = {item.get("id") for item in sources if isinstance(item, dict) and item.get("id")}
+    present_titles = {
+        item.get("title").strip().casefold()
+        for item in sources
+        if isinstance(item, dict) and isinstance(item.get("title"), str) and item.get("title").strip()
+    }
+    by_id: dict = {}
+    by_title: dict = {}
+    for chunk in _cmi_chunks(ctx):
+        for key in ("chunk_id", "doc_id"):
+            cid = _chunk_field(chunk, key)
+            if isinstance(cid, str) and cid.strip() and cid not in by_id:
+                by_id[cid] = chunk
+        title = _chunk_field(chunk, "title")
+        if isinstance(title, str) and title.strip() and title.strip().casefold() not in by_title:
+            by_title[title.strip().casefold()] = chunk
+
+    def add_record(record: dict | None) -> None:
+        if not record:
+            return
+        sid = record["id"]
+        title = record["title"].strip().casefold()
+        if sid in present_ids or title in present_titles:
+            return
+        sources.append(record)
+        present_ids.add(sid)
+        present_titles.add(title)
+
+    interp = insight.get("interpretation")
+    sections: list[dict] = []
+    if isinstance(interp, dict):
+        why = interp.get("why_it_matters")
+        if isinstance(why, dict):
+            sections.append(why)
+        for key in ("risks", "opportunities", "actions"):
+            for item in interp.get(key) or []:
+                if isinstance(item, dict):
+                    sections.append(item)
+    for section in sections:
+        if section.get("claim_type") != "bank_analytics":
+            continue
+        citations = section.get("citations")
+        if not isinstance(citations, list):
+            continue
+        for cid in citations:
+            if not isinstance(cid, str) or not cid or cid in present_ids:
+                continue
+            chunk = by_id.get(cid)
+            if chunk is not None:
+                add_record(_bank_source_record(chunk, cid))
+            elif cid.startswith("ana_"):
+                add_record({
+                    "id": cid,
+                    "type": "bank_analytics",
+                    "title": cid,
+                    "url": None,
+                    "published_at": None,
+                    "snippet": "",
+                })
+
+    perspective = insight.get("bank_perspective")
+    if not isinstance(perspective, dict):
+        return
+    title = perspective.get("source_title")
+    if not isinstance(title, str) or not title.strip():
+        return
+    if title.strip().casefold() in present_titles:
+        return
+    add_record(_bank_source_record(by_title.get(title.strip().casefold())))
+    if title.strip().casefold() in present_titles:
+        return
+    url = perspective.get("source_url")
+    add_record({
+        "id": "cmi_source",
+        "type": "bank_analytics",
+        "title": title.strip(),
+        "url": url.strip() if isinstance(url, str) and url.strip() and "example.com" not in url else None,
+        "published_at": None,
+        "snippet": "",
+    })
+
+
 def _attach_bank_source(insight: dict, ctx) -> None:
     """Название материала ЦМИ, на котором основана позиция. URL — только если он есть в данных."""
     perspective = insight.get("bank_perspective")
@@ -520,6 +654,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         )
     })
     insight["sources"] = normalized_sources
+    _ensure_bank_source_listed(insight, ctx)
 
     # 10.1 Чистим citations: оставляем только реальные id из sources
     valid_ids = {s["id"] for s in normalized_sources}
@@ -755,6 +890,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         out["status"] = "partial"
 
     _attach_bank_source(insight, ctx)
+    _ensure_bank_source_listed(insight, ctx)
     _drop_irrelevant_bank_view(insight, out)
 
     # 13.4d Заменяем внутренние id на человекочитаемые названия компаний

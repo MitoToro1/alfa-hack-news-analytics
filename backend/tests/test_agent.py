@@ -244,3 +244,100 @@ def test_fact_event_source_type_becomes_external_news():
     assert detail.insight.interpretation.why_it_matters.claim_type.value == "ai_inference"
     assert detail.insight.sources[0].type.value == "news"
     assert detail.insight.impact.type == "neutral"
+
+
+def test_missing_bank_material_is_added_to_sources():
+    from datetime import datetime, timezone
+
+    from agent.runner import _normalize_insight_payload
+    from agent.state import AgentContext
+
+    published = datetime(2026, 9, 11, 12, 0, tzinfo=timezone.utc)
+    news = SimpleNamespace(
+        news_id="user_bank",
+        title="Футбол",
+        summary="Матч",
+        body="Матч закончился.",
+        url=None,
+        published_at=published,
+        keywords=[],
+    )
+    profile = SimpleNamespace(
+        client_id="SYN_1",
+        company_name="Компания А",
+        industry="торговля",
+        products=["Кредит"],
+        revenue_rub=1,
+        region="Москва",
+        fts_flag=False,
+        fts_country=None,
+        loan_portfolio_rub=0,
+        loan_floating_rate_share=0,
+        deposit_balance_rub=0,
+    )
+    rate = SimpleNamespace(
+        chunk_id="ana_001",
+        doc_id="doc_rates_14",
+        title="Ключевая ставка ЦБ РФ: ставка без изменения на 14,0%, риторика стала жестче",
+        published_at=published,
+        snippet="Ставка сохраняется.",
+        text="Ставка 14%.",
+        score=0.9,
+    )
+    tactics = SimpleNamespace(
+        chunk_id="ana_002",
+        doc_id="doc_q3_tactics",
+        title="Тактический взгляд на 3-й квартал 2026 года: время собирать камни",
+        published_at=published,
+        snippet="Фиксировать ставки.",
+        text="Фиксировать ставки.",
+        score=0.4,
+    )
+    ctx = AgentContext(client_id="SYN_1", news_id="user_bank")
+    ctx.news = news
+    ctx.profile = profile
+    ctx.analytics = [rate, tactics]
+    payload = {
+        "status": "ok",
+        "insight": {
+            "event": {
+                "event_id": "user_bank",
+                "title": "Футбол",
+                "source_type": "external_news",
+                "published_at": published.isoformat(),
+                "summary": "Матч",
+                "key_facts": ["Матч"],
+            },
+            "relevance": {"score": 0.6, "reasoning": "косвенно", "matched_features": []},
+            "interpretation": {
+                "why_it_matters": {
+                    "text": "косвенно",
+                    "claim_type": "ai_inference",
+                    "citations": ["user_bank"],
+                },
+                "risks": [{
+                    "text": "Стоимость фондирования не снизится.",
+                    "claim_type": "bank_analytics",
+                    "citations": ["ana_002"],
+                }],
+                "opportunities": [],
+                "actions": [],
+            },
+            "bank_perspective": {"analysis": "Ставка сохранится до конца квартала."},
+            "ai_summary": {"text": "косвенно", "model": "m", "disclaimer": "d"},
+            "sources": [{"id": "user_bank", "type": "news", "title": "Футбол"}],
+            "impact": {"type": "neutral", "amount_rub": None, "needs_data": True},
+        },
+    }
+    detail = InsightDetail.model_validate(_normalize_insight_payload(payload, ctx))
+    ids = [item.id for item in detail.insight.sources]
+    assert ids.count("ana_001") == 1
+    assert ids.count("ana_002") == 1
+    by_id = {item.id: item for item in detail.insight.sources}
+    assert by_id["ana_001"].type.value == "bank_analytics"
+    assert by_id["ana_001"].title == rate.title
+    assert by_id["ana_002"].type.value == "bank_analytics"
+    assert by_id["ana_002"].title == tactics.title
+    assert detail.insight.interpretation.risks[0].citations == ["ana_002"]
+    assert detail.insight.bank_perspective is not None
+    assert detail.insight.bank_perspective.source_title == rate.title
