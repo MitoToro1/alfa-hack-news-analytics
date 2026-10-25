@@ -59,8 +59,6 @@
 | Gemma 4 26B A4B | `google/gemma-4-26b-a4b-it` | планирование, оценка релевантности, самопроверка (critic), чат |
 | DeepSeek-V4.1-Flash | `deepseek/deepseek-v4.1-flash` | генерация разбора (interpret) |
 
-Чат в `backend/agent/chat.py` передаёт идентификатор Gemma явно, поэтому переменная `LLM_MODEL_CHAT` на него сейчас не влияет.
-
 Остальные модели из списка кейса (GLM-5.3-Flash, Qwen3.6 35B A3B, Kimi-K2.6) указаны только в таблице цен `backend/agent/budget.py` и по умолчанию не вызываются.
 
 ## Сервис доступа к моделям

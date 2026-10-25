@@ -6,6 +6,7 @@ POST /api/chat: принимает готовый InsightDetail + вопрос,
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import TYPE_CHECKING
 
@@ -49,9 +50,9 @@ def _extract_text(raw: str) -> str:
 
 
 class ChatAgent:
-    def __init__(self, llm: LLMClient, model: str = "google/gemma-4-26b-a4b-it"):
+    def __init__(self, llm: LLMClient, model: str | None = None):
         self.llm = llm
-        self.model = model
+        self.model = model or os.getenv("LLM_MODEL_CHAT", "google/gemma-4-26b-a4b-it")
 
     async def answer(self, insight: "InsightDetail", question: str) -> str:
         insight_json = insight.model_dump_json(indent=2)
