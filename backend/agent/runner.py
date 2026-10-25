@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -90,6 +91,133 @@ def _normalize_rank_payload(payload, ctx) -> dict:
                 normalized.append(mapped)
     out["matched_features"] = normalized
     return out
+
+
+def _relevance_score(insight: dict) -> float | None:
+    rel = insight.get("relevance")
+    if not isinstance(rel, dict):
+        return None
+    try:
+        return float(rel.get("score"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_rate_news(news) -> bool:
+    rate_words = ("ставка", "цб", "дкп", "ключевая", "фондирован")
+    text = f"{news.title or ''} {' '.join(news.keywords or [])}".lower()
+    return any(word in text for word in rate_words)
+
+
+def _rate_delta_pp(news) -> tuple[float | None, bool]:
+    """Изменение ставки в п.п. и флаг, что 2 п.п. взяты как в эталонных разборах."""
+    text = f"{news.title or ''} {news.summary or ''} {news.body or ''}"
+    folded = text.lower().replace("ё", "е").replace(",", ".")
+    explicit = re.search(
+        r"на\s+(\d+(?:\.\d+)?)\s*(?:п\s*\.\s*п|п\.п|процентн)",
+        folded,
+    )
+    if explicit:
+        value = float(explicit.group(1))
+        if re.search(r"сниз|уменьш|пониж|смягч", folded):
+            return -value, False
+        return value, False
+    bounds = re.search(
+        r"с\s+(\d+(?:\.\d+)?)\s*%?\s*до\s+(\d+(?:\.\d+)?)\s*%",
+        folded,
+    )
+    if bounds:
+        return float(bounds.group(2)) - float(bounds.group(1)), False
+    if re.search(r"сохран|без изменен|оставил|не измен|остал(?:ся|ась)", folded):
+        return 2.0, True
+    return None, False
+
+
+def _fmt_money(value: float) -> str:
+    amount = abs(value)
+    if amount >= 1_000_000_000:
+        shown = f"{amount / 1_000_000_000:.1f}".replace(".", ",")
+        return f"{shown} млрд ₽"
+    if amount >= 1_000_000:
+        shown = f"{amount / 1_000_000:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+        return f"{shown} млн ₽"
+    return f"{amount:.0f} ₽"
+
+
+def _apply_fresh_rate_amount(insight: dict, ctx) -> None:
+    """Та же квартальная формула, что в кэшированных разборах о ставке."""
+    impact = insight.get("impact")
+    if not isinstance(impact, dict) or ctx.news is None or ctx.profile is None:
+        return
+    if _relevance_score(insight) == 0 or not _is_rate_news(ctx.news):
+        return
+    delta, assumed = _rate_delta_pp(ctx.news)
+    loan = float(ctx.profile.loan_portfolio_rub or 0)
+    share = float(ctx.profile.loan_floating_rate_share or 0)
+    deposit = float(ctx.profile.deposit_balance_rub or 0)
+    floating = loan * share
+    if delta is None:
+        impact["amount_rub"] = None
+        impact["formula"] = None
+        impact["needs_data"] = True
+        impact["data_required_hint"] = (
+            "Для новости о ставке нужен размер изменения ключевой ставки в процентных пунктах. "
+            "В тексте новости его нет."
+        )
+        return
+    if floating > 0:
+        amount = -(floating * delta / 100.0 / 4.0)
+        base = floating
+        kind = "долг с плавающей ставкой"
+    elif deposit > 0:
+        amount = deposit * delta / 100.0 / 4.0
+        base = deposit
+        kind = "депозит"
+    else:
+        impact["amount_rub"] = None
+        impact["formula"] = None
+        impact["needs_data"] = True
+        impact["type"] = "neutral"
+        impact["data_required_hint"] = (
+            "Для новости о ставке в профиле нет долга с плавающей ставкой и нет депозита, "
+            "поэтому сумма эффекта не считается."
+        )
+        return
+    impact["amount_rub"] = round(amount, 2)
+    impact["needs_data"] = False
+    impact["period"] = "квартал"
+    impact["data_required_hint"] = None
+    if amount < 0:
+        impact["type"] = "risk"
+    elif amount > 0:
+        impact["type"] = "opportunity"
+    else:
+        impact["type"] = "neutral"
+    delta_text = "2 п.п. (ожидаемое снижение не состоялось)" if assumed else f"{delta:g} п.п."
+    impact["formula"] = f"{_fmt_money(base)} ({kind}) × {delta_text} / 100 / 4"
+
+
+def _ensure_news_in_sources(insight: dict, ctx) -> None:
+    news = ctx.news
+    if news is None:
+        return
+    sources = insight.get("sources")
+    if not isinstance(sources, list):
+        sources = []
+        insight["sources"] = sources
+    if not any(isinstance(item, dict) and item.get("id") == news.news_id for item in sources):
+        published = getattr(news, "published_at", None)
+        sources.insert(0, {
+            "id": news.news_id,
+            "type": "news",
+            "title": news.title,
+            "url": news.url,
+            "published_at": published.isoformat() if published else None,
+            "snippet": (news.summary or "")[:300],
+        })
+    impact = insight.get("impact")
+    if _relevance_score(insight) == 0 and isinstance(impact, dict):
+        impact["type"] = "neutral"
 
 
 def _normalize_insight_payload(payload, ctx) -> dict:
@@ -497,18 +625,36 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             "нефт": "commodities", "brent": "commodities", "золот": "commodities",
             "пошлин": "пошлины",
         }
+        topic_hints = {
+            "санкции": (
+                "Для санкционной новости нужны объём и доля контрактов с затронутыми "
+                "партнёрами и логистикой. Кредитная формула не применяется."
+            ),
+            "налоги": (
+                "Для налоговой новости нужны структура вычитаемых расходов и налоговая база. "
+                "Кредитная формула не применяется."
+            ),
+            "commodities": (
+                "Для сырьевой новости нужны доля сырья или логистики в себестоимости и объём закупок. "
+                "Кредитная формула не применяется."
+            ),
+            "пошлины": (
+                "Для новости о пошлинах нужны объём импорта и ставки пошлин по товарным группам. "
+                "Кредитная формула не применяется."
+            ),
+        }
         for marker, topic in non_impact_topics.items():
             if marker in text_l:
                 if impx.get("amount_rub") is not None:
                     impx["amount_rub"] = None
                     impx["formula"] = None
-                    impx["needs_data"] = True
-                    impx["data_required_hint"] = impx.get("data_required_hint") or (
-                        f"Для {topic} нужны специфичные данные: доля контрактов/расходов, "
-                        "объём платежей под риском, структура закупок. Кредитная формула неприменима."
-                    )
                     ctx.warnings.append(f"impact reset: topic={topic} not suitable for credit/deposit formula")
+                impx["needs_data"] = True
+                impx["data_required_hint"] = topic_hints[topic]
                 break
+
+    _apply_fresh_rate_amount(insight, ctx)
+    _ensure_news_in_sources(insight, ctx)
 
     # 13.4c Если в RAG все чанки score=0 (fallback без keyword-match),
     #       никакой "позиции банка" по теме нет — bp=null, status=partial.
