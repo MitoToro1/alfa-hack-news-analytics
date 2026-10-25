@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0.0",
+  "status": "ok",
+  "generated_at": "2026-09-02T08:05:12Z",
+  "warnings": [],
+  "insight": {
+    "insight_id": "ins_002",
+    "client_context": {
+      "client_id": "SYN_1",
+      "company_name": "ООО «Пример»",
+      "industry": "Торговля оптовая неспециализированная",
+      "products": ["Кредит", "РКО", "Депозит"]
+    },
+    "event": {
+      "event_id": "news_002",
+      "title": "Обзор рынка золота, август 2026",
+      "source_url": "https://example.com/alfa/gold-aug-2026",
+      "source_type": "alfa_analytics",
+      "published_at": "2026-09-02T08:00:00Z",
+      "summary": "Аналитики ЦМИ фиксируют высокий спрос на защитные активы.",
+      "key_facts": ["Спрос на защитные активы высок", "Золото у максимумов"]
+    },
+    "relevance": {
+      "score": 0.30,
+      "reasoning": "Обзор относится к управлению казначейским портфелем.",
+      "matched_features": ["CL_PRODUCT_DEP_MARK"]
+    },
+    "impact": {
+      "amount_rub": null,
+      "period": "квартал",
+      "type": "opportunity",
+      "formula": null,
+      "needs_data": true,
+      "data_required_hint": "Укажите долю свободной ликвидности для диверсификации"
+    },
+    "impact_chain": [
+      {"step": 1, "title": "Рост спроса на золото", "description": "Геополитическая неопределенность"},
+      {"step": 2, "title": "Депозитный портфель", "description": "Свободная ликвидность на счетах"},
+      {"step": 3, "title": "Возможность", "description": "Диверсификация казначейства"}
+    ],
+    "interpretation": {
+      "why_it_matters": {
+        "text": "Для компании с депозитным портфелем обзор задает рамку управления казначейством.",
+        "claim_type": "ai_inference",
+        "citations": ["src_1", "src_2"]
+      },
+      "risks": [],
+      "opportunities": [
+        {
+          "text": "Диверсификация казначейского портфеля защитными активами.",
+          "claim_type": "ai_inference",
+          "citations": ["src_2"]
+        }
+      ],
+      "actions": [
+        {
+          "text": "Провести ревизию казначейского портфеля.",
+          "claim_type": "ai_inference",
+          "citations": ["src_1"]
+        }
+      ]
+    },
+    "bank_perspective": {
+      "analysis": "ЦМИ Альфа-Банка рекомендует рассмотреть диверсификацию казначейского портфеля.",
+      "source_url": "https://example.com/alfa/gold-aug-2026"
+    },
+    "ai_summary": {
+      "text": "Обзор рынка золота — сигнал для казначейства.",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "disclaimer": "Сформулировано AI."
+    },
+    "sources": [
+      {
+        "id": "src_1",
+        "type": "news",
+        "title": "Обзор рынка золота",
+        "url": "https://example.com/alfa/gold-aug-2026",
+        "published_at": "2026-09-02T08:00:00Z",
+        "snippet": "..."
+      },
+      {
+        "id": "src_2",
+        "type": "bank_analytics",
+        "title": "Обзор ЦМИ",
+        "url": null,
+        "published_at": "2026-08-31T08:00:00Z",
+        "snippet": "..."
+      }
+    ]
+  }
+}
