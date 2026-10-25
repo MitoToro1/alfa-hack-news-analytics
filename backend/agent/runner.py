@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import time
@@ -26,6 +27,7 @@ PROMPTS = {
 }
 
 MODEL_DEFAULT = "mock-llm"
+log = logging.getLogger(__name__)
 
 _NORMALIZE_VERDICT_MAP = {
     "highly relevant": "relevant",
@@ -930,7 +932,7 @@ class AgentRunner:
             payload = _normalize_rank_payload(extract_json(text), ctx)
             rank = RankResult.model_validate(payload)
         except Exception as exc:
-            print(f"\n[DEBUG] RAW LLM OUTPUT (rank):\n{text}\n", flush=True)
+            log.debug("RAW LLM OUTPUT (rank): %s", text)
             raise AgentError(f"Ранкер вернул невалидный JSON: {exc}", ctx) from exc
         ctx.rank_result = rank
         self._record(ctx, started, f"score={rank.score}", llm_usage=usage)
@@ -949,7 +951,7 @@ class AgentRunner:
             payload = _normalize_insight_payload(extract_json(text), ctx)
             detail = InsightDetail.model_validate(payload)
         except Exception as exc:
-            print(f"\n[DEBUG] RAW LLM OUTPUT (interpret):\n{text}\n", flush=True)
+            log.debug("RAW LLM OUTPUT (interpret): %s", text)
             raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
         ctx.insight = detail
         self._record(ctx, started, f"status={detail.status.value}", llm_usage=usage)
@@ -972,7 +974,7 @@ class AgentRunner:
         ok = bool(result.get("ok"))
         warns = list(result.get("warnings") or [])
         if not ok:
-            print(f"\n[DEBUG] CRITIC REJECTED: {warns}\n", flush=True)
+            log.debug("CRITIC REJECTED: %s", warns)
         self._record(
             ctx,
             started,
