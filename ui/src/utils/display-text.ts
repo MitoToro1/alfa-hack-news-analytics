@@ -131,6 +131,11 @@ export function cleanDisplayText(text: string): string {
     /контрагентами компания ([АБВ]) и компания ([АБВ])/gi,
     "контрагентами — компаниями $1 и $2",
   );
+  cleaned = cleaned.replace(
+    /\(?\s*relevance(?:\.score)?\s*=?\s*[0-9.,]*\s*\)?\.?\s*(—\s*)?/gi,
+    "",
+  );
+  cleaned = cleaned.replace(/\s{2,}/g, " ").replace(/\s+([.,])/g, "$1").trim();
   return cleaned
     .split("\n")
     .map((line) => collapseProfileLine(line.trim()))
