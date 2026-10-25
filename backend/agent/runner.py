@@ -216,6 +216,26 @@ def _apply_fresh_rate_amount(insight: dict, ctx, warnings: list) -> None:
         warnings.append(_ASSUMPTION_WARNING)
 
 
+def _attach_bank_source(insight: dict, ctx) -> None:
+    """Название материала ЦМИ, на котором основана позиция. URL — только если он есть в данных."""
+    perspective = insight.get("bank_perspective")
+    chunks = list(ctx.analytics or [])
+    if not isinstance(perspective, dict) or not chunks:
+        return
+    best = max(chunks, key=lambda chunk: chunk.score or 0)
+    title = getattr(best, "title", None)
+    if isinstance(title, str) and title.strip() and not perspective.get("source_title"):
+        perspective["source_title"] = title.strip()
+    url = getattr(best, "url", None)
+    if (
+        not perspective.get("source_url")
+        and isinstance(url, str)
+        and url.strip()
+        and "example.com" not in url
+    ):
+        perspective["source_url"] = url.strip()
+
+
 def _ensure_news_in_sources(insight: dict, ctx) -> None:
     news = ctx.news
     if news is None:
@@ -694,6 +714,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
                 )
         insight["bank_perspective"] = None
         out["status"] = "partial"
+
+    _attach_bank_source(insight, ctx)
 
     # 13.4d Заменяем внутренние id на человекочитаемые названия компаний
     COMPANY_MAP = {

@@ -35,6 +35,11 @@ export function BankPerspectiveBlock({
           Материал банка →
         </a>
       ) : null}
+      {bankPerspective.source_title ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Источник: {cleanDisplayText(bankPerspective.source_title)}
+        </p>
+      ) : null}
     </section>
   );
 }

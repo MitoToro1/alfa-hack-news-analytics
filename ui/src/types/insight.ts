@@ -110,6 +110,7 @@ export interface InsightDetail {
     bank_perspective: {
       analysis: string;
       source_url?: string | null;
+      source_title?: string | null;
     } | null;                       // null -> серый блок «Позиции банка нет»
     ai_summary: {
       text: string;

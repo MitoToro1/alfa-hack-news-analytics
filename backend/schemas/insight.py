@@ -93,6 +93,7 @@ class Interpretation(BaseModel):
 class BankPerspective(BaseModel):
     analysis: str
     source_url: Optional[str] = None
+    source_title: Optional[str] = None
 
 
 class AISummary(BaseModel):

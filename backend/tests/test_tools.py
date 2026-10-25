@@ -66,6 +66,21 @@ def test_rate_news_does_not_attach_gold_review():
     assert any("ставк" in title for title in titles)
 
 
+def test_bank_source_title_comes_from_cmi_material():
+    from types import SimpleNamespace
+
+    from agent.runner import _attach_bank_source
+
+    chunk = SimpleNamespace(
+        title="Ключевая ставка ЦБ РФ: ставка без изменения на 14,0%, риторика стала жестче",
+        score=0.8,
+    )
+    insight = {"bank_perspective": {"analysis": "Ставка сохранится.", "source_url": None}}
+    _attach_bank_source(insight, SimpleNamespace(analytics=[chunk]))
+    assert insight["bank_perspective"]["source_url"] is None
+    assert insight["bank_perspective"]["source_title"] == chunk.title
+
+
 def test_oil_news_without_cmi_material_attaches_nothing():
     chunks = _run(search_alfa_analytics("Цены на нефть Brent выросли"))
     assert chunks == []
