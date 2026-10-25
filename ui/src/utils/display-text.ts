@@ -111,8 +111,9 @@ export function cleanDisplayText(text: string): string {
     /\b(?:matched_features|reasoning|impact|fact)\b[ \t]*[:—–-][ \t]*/gi,
     "",
   );
+  cleaned = cleaned.replace(/\blow__score\b[ \t]*:[ \t]*/gi, "Релевантность ");
   cleaned = cleaned.replace(
-    /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b[ \t]*[:—–-][ \t]*/gi,
+    /\b(?!SYN_\d)[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b[ \t]*[:—–-][ \t]*/gi,
     "",
   );
   cleaned = cleaned.replace(/\b(?:fact|reasoning|matched_features)\b/gi, "");
