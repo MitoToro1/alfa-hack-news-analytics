@@ -77,6 +77,8 @@ def _normalize_rank_payload(payload, ctx) -> dict:
     v = out.get("verdict")
     if isinstance(v, str):
         out["verdict"] = _NORMALIZE_VERDICT_MAP.get(v.strip().lower(), "borderline")
+    else:
+        out["verdict"] = "borderline"
     raw_feats = out.get("matched_features") or []
     normalized: list[str] = []
     for item in raw_feats:
@@ -325,7 +327,9 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         ev["source_url"] = None
     if not ev.get("source_url"):
         ev["source_url"] = _blank_url(ev.get("url") or ctx.news.url)
-    if not ev.get("source_type"):
+    if ev.get("source_type") == "bank_analytics":
+        ev["source_type"] = "alfa_analytics"
+    elif ev.get("source_type") not in ("external_news", "alfa_analytics"):
         ev["source_type"] = "external_news"
 
     def _flatten(v):
@@ -509,7 +513,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     _clean_section(insight.get("ai_summary"))
 
     # 11. status
-    if "status" not in out:
+    if out.get("status") not in ("ok", "partial", "error"):
         out["status"] = "ok" if insight.get("bank_perspective") else "partial"
 
     # 12. insight_id — всегда уникальный, не доверяем LLM
@@ -530,10 +534,10 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         if isinstance(ev.get("source_url"), str) and "example.com" in ev["source_url"]:
             ev["source_url"] = None
         st = ev.get("source_type")
-        if st in (None, "news", "external"):
-            ev["source_type"] = "external_news"
-        elif st == "bank_analytics":
+        if st == "bank_analytics":
             ev["source_type"] = "alfa_analytics"
+        elif st not in ("external_news", "alfa_analytics"):
+            ev["source_type"] = "external_news"
         if not ev.get("summary"):
             ev["summary"] = ev.get("fact") or ev.get("description") or ctx.news.summary
         if not ev.get("key_facts"):
@@ -803,7 +807,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         if not isinstance(sec, dict):
             return
         if isinstance(sec.get("text"), str) and sec["text"].strip():
-            sec.setdefault("claim_type", "ai_inference")
+            if sec.get("claim_type") not in ("fact", "bank_analytics", "ai_inference"):
+                sec["claim_type"] = "ai_inference"
             sec.setdefault("citations", [])
             return
         parts = []
@@ -822,7 +827,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             if meta:
                 parts.append("(" + "; ".join(meta) + ")")
         sec["text"] = " ".join(parts) if parts else "(нет описания)"
-        sec.setdefault("claim_type", "ai_inference")
+        if sec.get("claim_type") not in ("fact", "bank_analytics", "ai_inference"):
+            sec["claim_type"] = "ai_inference"
         if not isinstance(sec.get("citations"), list):
             sec["citations"] = []
 

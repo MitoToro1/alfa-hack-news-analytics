@@ -159,3 +159,67 @@ def test_assumption_warning_not_duplicated():
     warnings = ["Отклонение ставки 2 п.п. — модельное Допущение аналитика"]
     _apply_fresh_rate_amount(insight, ctx, warnings)
     assert sum("допущ" in item.lower() for item in warnings) == 1
+
+
+def test_fact_event_source_type_becomes_external_news():
+    from datetime import datetime, timezone
+
+    from agent.runner import _normalize_insight_payload
+    from agent.state import AgentContext
+    from schemas.insight import InsightDetail
+
+    published = datetime.now(timezone.utc)
+    news = SimpleNamespace(
+        news_id="user_fact",
+        title="Футбол",
+        summary="Матч",
+        body="Матч закончился.",
+        url=None,
+        published_at=published,
+        keywords=[],
+    )
+    profile = SimpleNamespace(
+        client_id="SYN_1",
+        company_name="Компания А",
+        industry="торговля",
+        products=["Кредит"],
+        revenue_rub=1,
+        region="Москва",
+        fts_flag=False,
+        fts_country=None,
+        loan_portfolio_rub=0,
+        loan_floating_rate_share=0,
+        deposit_balance_rub=0,
+    )
+    ctx = AgentContext(client_id="SYN_1", news_id="user_fact")
+    ctx.news = news
+    ctx.profile = profile
+    payload = {
+        "status": "fact",
+        "insight": {
+            "event": {
+                "event_id": "user_fact",
+                "title": "Футбол",
+                "source_type": "fact",
+                "published_at": published.isoformat(),
+                "summary": "Матч",
+                "key_facts": ["Матч"],
+            },
+            "relevance": {"score": 0, "reasoning": "не про клиента", "matched_features": []},
+            "interpretation": {
+                "why_it_matters": {"text": "не важно", "claim_type": "news", "citations": []},
+                "risks": [],
+                "opportunities": [],
+                "actions": [],
+            },
+            "ai_summary": {"text": "не важно", "model": "m", "disclaimer": "d"},
+            "sources": [{"id": "s1", "type": "fact", "title": "Матч"}],
+            "impact": {"type": "fact", "amount_rub": None, "needs_data": True},
+        },
+    }
+    detail = InsightDetail.model_validate(_normalize_insight_payload(payload, ctx))
+    assert detail.insight.event.source_type.value == "external_news"
+    assert detail.status.value == "partial"
+    assert detail.insight.interpretation.why_it_matters.claim_type.value == "ai_inference"
+    assert detail.insight.sources[0].type.value == "news"
+    assert detail.insight.impact.type == "neutral"
