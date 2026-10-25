@@ -213,7 +213,9 @@ def get_insights_feed(client_id: str):
                 "has_bank_perspective": ins.get("bank_perspective") is not None,
                 "risks_count": len(ins.get("interpretation", {}).get("risks", [])),
                 "opportunities_count": len(ins.get("interpretation", {}).get("opportunities", [])),
-                "preview": ins.get("ai_summary", {}).get("text", "")[:150] + "..."
+                "preview": ins.get("ai_summary", {}).get("text", "")[:150] + "...",
+                "impact": ins.get("impact"),
+                "matched_features": ins.get("relevance", {}).get("matched_features", [])
             })
     
     # Сортируем по релевантности
@@ -228,8 +230,13 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
 
     # ФИКС: Если фронтенд прислал insight_id (начинается с "ins_") вместо news_id
     if news_id in _cache:
-        log.info("CACHE HIT by insight_id: %s", news_id)
         cached = _cache[news_id]
+        # Проверяем, что этот инсайт принадлежит запрошенному клиенту
+        cached_client = cached["full"].get("insight", {}).get("client_context", {}).get("client_id")
+        if cached_client != client_id:
+            raise HTTPException(404, f"Insight {news_id} не принадлежит клиенту {client_id}")
+        
+        log.info("CACHE HIT by insight_id: %s", news_id)
         return {**cached["full"], "trace": cached["trace"]}
 
     # Обычный news_id (например, news_001)
