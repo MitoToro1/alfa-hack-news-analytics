@@ -216,6 +216,14 @@ def _apply_fresh_rate_amount(insight: dict, ctx, warnings: list) -> None:
         warnings.append(_ASSUMPTION_WARNING)
 
 
+def _drop_irrelevant_bank_view(insight: dict, out: dict) -> None:
+    """Нерелевантная новость не получает позицию банка по другой теме."""
+    if _relevance_score(insight) != 0:
+        return
+    insight["bank_perspective"] = None
+    out["status"] = "partial"
+
+
 def _attach_bank_source(insight: dict, ctx) -> None:
     """Название материала ЦМИ, на котором основана позиция. URL — только если он есть в данных."""
     perspective = insight.get("bank_perspective")
@@ -716,6 +724,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         out["status"] = "partial"
 
     _attach_bank_source(insight, ctx)
+    _drop_irrelevant_bank_view(insight, out)
 
     # 13.4d Заменяем внутренние id на человекочитаемые названия компаний
     COMPANY_MAP = {

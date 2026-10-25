@@ -117,6 +117,23 @@ def test_user_checked_insight_survives_reload(tmp_path, monkeypatch):
         assert insight_id not in {item["insight_id"] for item in feed.json()}
 
 
+def test_irrelevant_news_has_no_bank_perspective():
+    from agent.runner import _drop_irrelevant_bank_view
+
+    insight = {
+        "relevance": {"score": 0},
+        "bank_perspective": {
+            "analysis": "Ставка сохранится до конца квартала.",
+            "source_url": None,
+            "source_title": "Ключевая ставка ЦБ РФ: ставка без изменения на 14,0%, риторика стала жестче",
+        },
+    }
+    out = {"status": "ok"}
+    _drop_irrelevant_bank_view(insight, out)
+    assert insight["bank_perspective"] is None
+    assert out["status"] == "partial"
+
+
 def test_bank_of_russia_title_is_rate_news():
     news = SimpleNamespace(title="Банк России сохранил ключевую ставку", keywords=[])
     assert _is_rate_news(news) is True
