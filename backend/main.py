@@ -204,6 +204,7 @@ def get_insights_feed(client_id: str):
         data = cached["full"]
         ins = data.get("insight", {})
         if ins.get("client_context", {}).get("client_id") == client_id:
+            preview_text = ins.get("ai_summary", {}).get("text") or ins.get("interpretation", {}).get("why_it_matters", {}).get("text", "")
             feed.append({
                 "insight_id": ins.get("insight_id"),
                 "title": ins.get("event", {}).get("title", "Без названия"),
@@ -213,9 +214,17 @@ def get_insights_feed(client_id: str):
                 "has_bank_perspective": ins.get("bank_perspective") is not None,
                 "risks_count": len(ins.get("interpretation", {}).get("risks", [])),
                 "opportunities_count": len(ins.get("interpretation", {}).get("opportunities", [])),
-                "preview": ins.get("ai_summary", {}).get("text", "")[:150] + "...",
-                "impact": ins.get("impact"),
-                "matched_features": ins.get("relevance", {}).get("matched_features", [])
+                "preview": preview_text[:150] + "..." if preview_text else "",
+                "impact": {
+                    "amount_rub": ins.get("impact", {}).get("amount_rub"),
+                    "type": ins.get("impact", {}).get("type"),
+                    "period": ins.get("impact", {}).get("period"),
+                    "needs_data": ins.get("impact", {}).get("needs_data"),
+                    "data_required_hint": ins.get("impact", {}).get("data_required_hint")
+                } if ins.get("impact") else None,
+                "matched_features": ins.get("relevance", {}).get("matched_features", []),
+                "status": data.get("status", "ok"),
+                "warnings": data.get("warnings", [])
             })
     
     # Сортируем по релевантности
@@ -228,16 +237,29 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
     if client_id not in ALLOWED_CLIENTS:
         raise HTTPException(404, f"Unknown client_id: {client_id}. Allowed: {sorted(ALLOWED_CLIENTS)}")
 
-    # ФИКС: Если фронтенд прислал insight_id (начинается с "ins_") вместо news_id
-    if news_id in _cache:
-        cached = _cache[news_id]
-        # Проверяем, что этот инсайт принадлежит запрошенному клиенту
-        cached_client = cached["full"].get("insight", {}).get("client_context", {}).get("client_id")
-        if cached_client != client_id:
-            raise HTTPException(404, f"Insight {news_id} не принадлежит клиенту {client_id}")
+    # ФИКС: Если фронтенд прислал insight_id (начинается с "ins_")
+    if news_id.startswith("ins_"):
+        # 1. Пробуем найти в кэше
+        if news_id in _cache:
+            cached = _cache[news_id]
+            cached_client = cached["full"].get("insight", {}).get("client_context", {}).get("client_id")
+            if cached_client != client_id:
+                raise HTTPException(404, f"Insight {news_id} не принадлежит клиенту {client_id}")
+            log.info("CACHE HIT by insight_id: %s", news_id)
+            return {**cached["full"], "trace": cached["trace"]}
         
-        log.info("CACHE HIT by insight_id: %s", news_id)
-        return {**cached["full"], "trace": cached["trace"]}
+        # 2. Если не в кэше, пытаемся вытащить news_id (ins_SYN_2_news_002 -> news_002)
+        parts = news_id.split("_")
+        if len(parts) >= 5:
+            real_news_id = "_".join(parts[3:])
+            key = (client_id, real_news_id)
+            if key in _by_event:
+                iid = _by_event[key]
+                cached = _cache[iid]
+                log.info("CACHE HIT by parsed news_id: %s -> %s", news_id, iid)
+                return {**cached["full"], "trace": cached["trace"]}
+        
+        raise HTTPException(404, f"Insight {news_id} не найден в кэше")
 
     # Обычный news_id (например, news_001)
     key = (client_id, news_id)
@@ -256,6 +278,8 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
     except asyncio.TimeoutError:
         raise HTTPException(504, f"Agent timeout after {AGENT_TIMEOUT_SEC}s")
     except AgentError as exc:
+        if "не найдена" in str(exc).lower() or "not found" in str(exc).lower():
+            raise HTTPException(404, f"Новость {news_id} не найдена")
         raise HTTPException(500, f"Agent error: {exc}")
     except BudgetExceeded as exc:
         raise HTTPException(429, f"Budget exceeded: {exc}")
@@ -267,6 +291,9 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
 
     iid = detail.insight.insight_id
     full = detail.model_dump()
+    # Скрываем формулу от фронтенда
+    if "impact" in full.get("insight", {}) and full["insight"]["impact"]:
+        full["insight"]["impact"]["formula"] = None
     _cache[iid] = {"full": full, "trace": trace}
     _by_event[key] = iid
     log.info("Agent done, cached %s", iid)
@@ -303,6 +330,9 @@ async def arbitrary(payload: ArbitraryRequest):
 
     iid = detail.insight.insight_id
     full = detail.model_dump()
+    # Скрываем формулу от фронтенда
+    if "impact" in full.get("insight", {}) and full["insight"]["impact"]:
+        full["insight"]["impact"]["formula"] = None
     _cache[iid] = {"full": full, "trace": trace}
     return {**full, "trace": trace}
 
