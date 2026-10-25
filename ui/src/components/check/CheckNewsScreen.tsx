@@ -7,7 +7,8 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { InsightDetailView } from "@/components/insight/InsightDetailView";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
-import { TracePlayback, type TracePlayStep } from "@/components/trace/TracePlayback";
+import { CheckProgress } from "@/components/check/CheckProgress";
+import type { TracePlayStep } from "@/components/trace/TracePlayback";
 import { createArbitraryInsight, isApiConfigured } from "@/lib/api";
 import { clientPublicLabel } from "@/utils/client-label";
 import { humanStepNote } from "@/utils/display-text";
@@ -200,24 +201,7 @@ export function CheckNewsScreen() {
               </Button>
             </form>
 
-            {pending ? (
-              <TracePlayback
-                mode="live"
-                settled={false}
-                runKey="arbitrary-wait"
-                variant="card"
-                steps={[
-                  {
-                    index: 0,
-                    label: "Ждём ответ сервера",
-                    summary: "Обычно около 30 секунд",
-                  },
-                ]}
-              />
-            ) : null}
-            {pending ? (
-              <p className="text-xs text-muted-foreground">Пример шагов агента, пока идёт анализ</p>
-            ) : null}
+            {pending ? <CheckProgress /> : null}
 
             {requestError ? (
               <div className="rounded-card bg-card p-5 text-sm">

@@ -17,6 +17,9 @@ const NAV_ITEM =
 const NAV_ACTIVE = "bg-alfa-red-soft text-alfa-red";
 
 // Пока работают только «Главная» и «Инсайты недели», остальные пункты некликабельные.
+// Заглушки остаются в коде, на экран их не выводим.
+const SHOW_STUB_NAV = false;
+
 function DisabledItem({ label }: { label: string }) {
   return (
     <button type="button" disabled className={cn(NAV_ITEM, "cursor-default")}>
@@ -77,8 +80,8 @@ export function Sidebar({
         >
           Главная
         </button>
-        <DisabledItem label="Платежи" />
-        <DisabledItem label="Кредиты и гарантии" />
+        {SHOW_STUB_NAV ? <DisabledItem label="Платежи" /> : null}
+        {SHOW_STUB_NAV ? <DisabledItem label="Кредиты и гарантии" /> : null}
         <button
           type="button"
           aria-current={active === "insights" ? "page" : undefined}
@@ -87,7 +90,7 @@ export function Sidebar({
         >
           Инсайты недели
         </button>
-        <DisabledItem label="Что мы о вас знаем" />
+        {SHOW_STUB_NAV ? <DisabledItem label="Что мы о вас знаем" /> : null}
         <button
           type="button"
           aria-current={active === "check" ? "page" : undefined}
