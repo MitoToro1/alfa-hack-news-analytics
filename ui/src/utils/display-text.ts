@@ -95,6 +95,11 @@ function collapseProfileLine(line: string): string {
 export function cleanDisplayText(text: string): string {
   if (!text) return "";
   let cleaned = formatLargeAmounts(text);
+  cleaned = cleaned.replace(/\bloan_portfolio_rub\b/gi, "кредитный портфель");
+  cleaned = cleaned.replace(/\bloan_floating_rate_share\b/gi, "доля плавающей ставки");
+  cleaned = cleaned.replace(/\bai_inference\b/gi, "вывод AI");
+  cleaned = cleaned.replace(/\bincoming\b/gi, "входящие");
+  cleaned = cleaned.replace(/\boutgoing\b/gi, "исходящие");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = replaceServiceWords(cleaned);

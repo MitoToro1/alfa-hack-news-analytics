@@ -224,7 +224,7 @@ export async function createArbitraryInsight(
     return { detail, trace: (p.trace ?? []) as unknown };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("Проверка не завершилась за 2 минуты. Попробуйте ещё раз.");
+      throw new Error("Проверка не завершилась за 3 минуты. Попробуйте ещё раз.");
     }
     if (error instanceof TypeError || (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message))) {
       throw new Error("Нет связи с сервером агента");
