@@ -134,6 +134,27 @@ def test_irrelevant_news_has_no_bank_perspective():
     assert out["status"] == "partial"
 
 
+def test_irrelevant_news_drops_cmi_sources():
+    from agent.runner import _drop_irrelevant_bank_view
+
+    insight = {
+        "relevance": {"score": 0},
+        "bank_perspective": {"analysis": "Ставка сохранится.", "source_title": "Ключевая ставка ЦБ РФ"},
+        "sources": [
+            {"id": "news_1", "type": "news", "title": "Футбол"},
+            {"id": "ana_001", "type": "bank_analytics", "title": "Ключевая ставка ЦБ РФ"},
+        ],
+        "interpretation": {
+            "why_it_matters": {"text": "не про клиента", "claim_type": "fact", "citations": ["ana_001", "news_1"]},
+        },
+    }
+    out = {"status": "ok"}
+    _drop_irrelevant_bank_view(insight, out)
+    assert [source["id"] for source in insight["sources"]] == ["news_1"]
+    assert insight["interpretation"]["why_it_matters"]["citations"] == ["news_1"]
+    assert insight["bank_perspective"] is None
+
+
 def test_bank_of_russia_title_is_rate_news():
     news = SimpleNamespace(title="Банк России сохранил ключевую ставку", keywords=[])
     assert _is_rate_news(news) is True

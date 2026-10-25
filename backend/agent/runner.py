@@ -218,12 +218,39 @@ def _apply_fresh_rate_amount(insight: dict, ctx, warnings: list) -> None:
         warnings.append(_ASSUMPTION_WARNING)
 
 
+def _strip_citations(node, dropped: set[str]) -> None:
+    if isinstance(node, dict):
+        citations = node.get("citations")
+        if isinstance(citations, list):
+            node["citations"] = [item for item in citations if item not in dropped]
+        for value in node.values():
+            _strip_citations(value, dropped)
+    elif isinstance(node, list):
+        for item in node:
+            _strip_citations(item, dropped)
+
+
 def _drop_irrelevant_bank_view(insight: dict, out: dict) -> None:
-    """Нерелевантная новость не получает позицию банка по другой теме."""
+    """Нерелевантная новость не получает позицию банка и материалы ЦМИ."""
     if _relevance_score(insight) != 0:
         return
     insight["bank_perspective"] = None
     out["status"] = "partial"
+    sources = insight.get("sources")
+    if not isinstance(sources, list):
+        return
+    dropped = {
+        source.get("id")
+        for source in sources
+        if isinstance(source, dict) and source.get("type") == "bank_analytics" and source.get("id")
+    }
+    if not dropped:
+        return
+    insight["sources"] = [
+        source for source in sources
+        if not (isinstance(source, dict) and source.get("id") in dropped)
+    ]
+    _strip_citations(insight, dropped)
 
 
 def _attach_bank_source(insight: dict, ctx) -> None:
