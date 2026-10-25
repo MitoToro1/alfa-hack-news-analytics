@@ -311,13 +311,6 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             f"ФТС: {profile.fts_flag} ({profile.fts_country or '—'})"
         )
     })
-    if not any(s.get("type") == "client_data" and s.get("id") == "client_data" for s in normalized_sources):
-        normalized_sources.append({
-            "id": "client_data",
-            "type": "client_data",
-            "title": f"Профиль клиента {profile.company_name} (алиас)",
-            "snippet": f"Выручка: {profile.revenue_rub} руб., Продукты: {', '.join(profile.products)}"
-        })
     insight["sources"] = normalized_sources
 
     # 10.1 Чистим citations: оставляем только реальные id из sources
@@ -351,8 +344,12 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     if isinstance(ev, dict):
         if not ev.get("event_id"):
             ev["event_id"] = ev.get("id") or ev.get("news_id") or ctx.news.news_id
+        if isinstance(ev.get("source_url"), str) and "example.com" in ev["source_url"]:
+            ev["source_url"] = None
         if not ev.get("source_url"):
             ev["source_url"] = ev.get("url") or ctx.news.url
+        if isinstance(ev.get("source_url"), str) and "example.com" in ev["source_url"]:
+            ev["source_url"] = None
         st = ev.get("source_type")
         if st in (None, "news", "external"):
             ev["source_type"] = "external_news"
@@ -370,6 +367,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
 
     # 13.2 bank_perspective: text/summary -> analysis
     bp = insight.get("bank_perspective")
+    if isinstance(bp, dict) and isinstance(bp.get("source_url"), str) and "example.com" in bp["source_url"]:
+        bp["source_url"] = None
     if isinstance(bp, dict) and "analysis" not in bp:
         src = bp.get("text") or bp.get("summary")
         if src:
@@ -405,8 +404,21 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             s["type"] = "news"
         if not s.get("snippet"):
             s["snippet"] = s.get("description") or s.get("body") or ""
+        title = str(s.get("title") or "")
+        if "(алиас)" in title:
+            continue
+        url = s.get("url")
+        if isinstance(url, str) and "example.com" in url:
+            s["url"] = None
         s.setdefault("title", "Источник")
         cleaned.append(s)
+    has_profile = any(
+        s.get("id") == "client_context" or "Профиль клиента" in str(s.get("title") or "")
+        for s in cleaned
+        if s.get("id") != "client_data"
+    )
+    if has_profile:
+        cleaned = [s for s in cleaned if s.get("id") != "client_data"]
     insight["sources"] = cleaned
 
     # 13.4 Повторная чистка citations — sources могли измениться
@@ -414,7 +426,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     def _clean_sec_final(sec):
         if isinstance(sec, dict):
             cits = sec.get("citations") or []
-            sec["citations"] = [c for c in cits if c in valid_ids]
+            mapped = ["client_context" if c == "client_data" and "client_context" in valid_ids else c for c in cits]
+            sec["citations"] = [c for c in mapped if c in valid_ids]
     interp = insight.get("interpretation") or {}
     if isinstance(interp.get("why_it_matters"), dict):
         _clean_sec_final(interp["why_it_matters"])
@@ -717,7 +730,7 @@ def build_interpret_user_prompt(ctx: AgentContext) -> str:
         f"counterparties: {cps}\n"
         "</client_context>\n"
         f"<news>\n<id>{news.news_id}</id>\n<title>{news.title}</title>\n"
-        f"<url>{news.url}</url>\n<published_at>{news.published_at.isoformat()}</published_at>\n<summary>{news.summary}</summary>\n<body>{news.body}</body>\n</news>\n"
+        f"<url>{news.url or ''}</url>\n<published_at>{news.published_at.isoformat()}</published_at>\n<summary>{news.summary}</summary>\n<body>{news.body}</body>\n</news>\n"
         f"<relevance>\nscore: {rank.score}\nreasoning: {rank.reasoning}\n"
         f"matched_features: {rank.matched_features}\n</relevance>\n"
         f"<bank_analytics>\n{ana_block}\n</bank_analytics>\n"
@@ -800,7 +813,7 @@ class AgentRunner:
         client_id: str,
         title: str,
         body: str,
-        url: str = "https://example.com/user-news",
+        url: str | None = None,
     ) -> InsightDetail:
         """Прогон агента на произвольной новости (для жюри)."""
         import uuid

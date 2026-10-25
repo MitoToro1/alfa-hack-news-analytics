@@ -42,7 +42,7 @@ class NewsItem(BaseModel):
     news_id: str
     title: str
     source: str
-    url: str
+    url: Optional[str] = None
     published_at: datetime
     summary: str
     body: str

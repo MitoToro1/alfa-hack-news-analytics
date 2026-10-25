@@ -55,7 +55,7 @@ class ClientContext(BaseModel):
 class Event(BaseModel):
     event_id: str
     title: str
-    source_url: str
+    source_url: Optional[str] = None
     source_type: EventSourceType
     published_at: datetime
     summary: str

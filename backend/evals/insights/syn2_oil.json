@@ -22,7 +22,7 @@
     "event": {
       "event_id": "news_005",
       "title": "Цены на нефть Brent выросли на 3%",
-      "source_url": "https://example.com/news/012",
+      "source_url": null,
       "source_type": "external_news",
       "published_at": "2026-09-08T09:00:00Z",
       "summary": "Нефть Brent подорожала до 92 долларов за баррель на фоне сокращения запасов в США.",
@@ -164,7 +164,7 @@
         "id": "news_005",
         "type": "news",
         "title": "Цены на нефть Brent выросли на 3%",
-        "url": "https://example.com/news/012",
+        "url": null,
         "published_at": "2026-09-08T09:00:00Z",
         "snippet": ""
       },
@@ -199,14 +199,6 @@
         "url": null,
         "published_at": null,
         "snippet": ""
-      },
-      {
-        "id": "client_data",
-        "type": "client_data",
-        "title": "Профиль клиента ООО «ЭкспортТрейд» (алиас)",
-        "url": null,
-        "published_at": null,
-        "snippet": "Выручка: 18000000000.0 руб., Продукты: РКО, Банковские гарантии"
       }
     ]
   },

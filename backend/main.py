@@ -368,7 +368,7 @@ async def arbitrary(payload: ArbitraryRequest):
                     client_id=payload.client_id,
                     title=payload.title.strip(),
                     body=payload.body.strip(),
-                    url=(payload.url or "https://example.com/user-news").strip(),
+                    url=payload.url.strip() if payload.url and payload.url.strip() else None,
                 ),
                 timeout=AGENT_TIMEOUT_SEC,
             )
