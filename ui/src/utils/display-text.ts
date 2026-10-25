@@ -100,6 +100,9 @@ export function cleanDisplayText(text: string): string {
   cleaned = cleaned.replace(/\bai_inference\b/gi, "вывод AI");
   cleaned = cleaned.replace(/\bincoming\b/gi, "входящие");
   cleaned = cleaned.replace(/\boutgoing\b/gi, "исходящие");
+  cleaned = cleaned.replace(/\bvs\.?(?=\s|$)/gi, "против");
+  cleaned = cleaned.replace(/\bActions\b/g, "«Что можно сделать»");
+  cleaned = cleaned.replace(/\bRisks\b/g, "«Риски»");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = replaceServiceWords(cleaned);
