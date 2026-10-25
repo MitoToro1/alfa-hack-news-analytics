@@ -103,6 +103,19 @@ export function cleanDisplayText(text: string): string {
   cleaned = cleaned.replace(/\bvs\.?(?=\s|$)/gi, "против");
   cleaned = cleaned.replace(/\bActions\b/g, "«Что можно сделать»");
   cleaned = cleaned.replace(/\bRisks\b/g, "«Риски»");
+  cleaned = cleaned.replace(
+    /\(\s*(?:fact|impact|reasoning|алиас|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s*\)/gi,
+    "",
+  );
+  cleaned = cleaned.replace(
+    /\b(?:matched_features|reasoning|impact|fact)\b[ \t]*[:—–-][ \t]*/gi,
+    "",
+  );
+  cleaned = cleaned.replace(
+    /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b[ \t]*[:—–-][ \t]*/gi,
+    "",
+  );
+  cleaned = cleaned.replace(/\b(?:fact|reasoning|matched_features)\b/gi, "");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = cleaned.replace(/([а-яё]+)_([а-яё]+)/gi, "$1 $2");
   cleaned = replaceServiceWords(cleaned);
@@ -121,14 +134,14 @@ export function cleanDisplayText(text: string): string {
     " ",
   );
   cleaned = cleaned
-    .replace(/\(\s*\)/g, "")
-    .replace(/\s+([,.;:])/g, "$1")
-    .replace(/:\s*(?=[,.)])/g, "")
-    .replace(/\(\s+/g, "(")
-    .replace(/\s+\)/g, ")")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\.\s+(?=\[\d+\])/g, " ")
-    .replace(/\s{2,}/g, " ")
+    .replace(/\([ \t]*\)/g, "")
+    .replace(/[ \t]+([,.;:])/g, "$1")
+    .replace(/:[ \t]*(?=[,.)])/g, "")
+    .replace(/\([ \t]+/g, "(")
+    .replace(/[ \t]+\)/g, ")")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\.[ \t]+(?=\[\d+\])/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
   cleaned = maskClientMentions(cleaned);
   cleaned = lowercaseNe(cleaned);
