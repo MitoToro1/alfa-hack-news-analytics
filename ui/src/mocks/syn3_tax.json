@@ -23,7 +23,7 @@
     "event": {
       "event_id": "news_006",
       "title": "Минфин предложил изменить правила расчёта налога на прибыль",
-      "source_url": "https://example.com/news/345",
+      "source_url": null,
       "source_type": "external_news",
       "published_at": "2026-09-07T11:00:00Z",
       "summary": "Минфин предложил скорректировать перечень вычитаемых расходов по налогу на прибыль.",
@@ -167,7 +167,7 @@
         "id": "news_006",
         "type": "news",
         "title": "Минфин предложил изменить правила расчёта налога на прибыль",
-        "url": "https://example.com/news/345",
+        "url": null,
         "published_at": "2026-09-07T11:00:00Z",
         "snippet": ""
       },

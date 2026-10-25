@@ -18,7 +18,7 @@
     "event": {
       "event_id": "news_001",
       "title": "ЦБ сохранил ключевую ставку на 14%",
-      "source_url": "https://example.com/news/123",
+      "source_url": null,
       "source_type": "external_news",
       "published_at": "2026-09-11T10:00:00Z",
       "summary": "Совет директоров Банка России сохранил ключевую ставку на уровне 14% годовых, прервав цикл из десяти последовательных снижений с июня 2025 года; риторика регулятора стала жёстче.",
@@ -164,7 +164,7 @@
         "id": "news_001",
         "type": "news",
         "title": "ЦБ сохранил ключевую ставку на 14%",
-        "url": "https://example.com/news/123",
+        "url": null,
         "published_at": "2026-09-11T10:00:00Z",
         "snippet": ""
       },

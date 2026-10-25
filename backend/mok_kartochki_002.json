@@ -14,7 +14,7 @@
     "event": {
       "event_id": "news_002",
       "title": "Обзор рынка золота, август 2026",
-      "source_url": "https://example.com/alfa/gold-aug-2026",
+      "source_url": null,
       "source_type": "alfa_analytics",
       "published_at": "2026-09-02T08:00:00Z",
       "summary": "Аналитики ЦМИ фиксируют высокий спрос на защитные активы.",
@@ -62,7 +62,7 @@
     },
     "bank_perspective": {
       "analysis": "ЦМИ Альфа-Банка рекомендует рассмотреть диверсификацию казначейского портфеля.",
-      "source_url": "https://example.com/alfa/gold-aug-2026"
+      "source_url": null
     },
     "ai_summary": {
       "text": "Обзор рынка золота — сигнал для казначейства.",
@@ -74,7 +74,7 @@
         "id": "src_1",
         "type": "news",
         "title": "Обзор рынка золота",
-        "url": "https://example.com/alfa/gold-aug-2026",
+        "url": null,
         "published_at": "2026-09-02T08:00:00Z",
         "snippet": "..."
       },

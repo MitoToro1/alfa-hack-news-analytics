@@ -2,8 +2,10 @@ import asyncio
 
 import pytest
 
+from types import SimpleNamespace
+
 from agent.llm import MockLLMClient
-from agent.runner import AgentError, AgentRunner
+from agent.runner import AgentError, AgentRunner, _is_rate_news
 from agent.state import AgentState
 from schemas.insight import InsightDetail
 
@@ -89,3 +91,8 @@ def test_unknown_news_raises():
     runner = AgentRunner(llm=llm)
     with pytest.raises(AgentError):
         _run(runner.run(client_id="SYN_1", news_id="news_999"))
+
+
+def test_bank_of_russia_title_is_rate_news():
+    news = SimpleNamespace(title="Банк России сохранил ключевую ставку", keywords=[])
+    assert _is_rate_news(news) is True

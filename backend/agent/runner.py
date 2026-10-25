@@ -103,10 +103,20 @@ def _relevance_score(insight: dict) -> float | None:
         return None
 
 
+_RATE_STEMS = ("ставк", "ключев", "банк росси", "цб", "дкп", "фондирован")
+_ASSUMPTION_WARNING = (
+    "Расчёт на модельном допущении (отклонение 2 п.п. от ожидаемого снижения), не факт из источника"
+)
+
+
+def _news_text(news) -> str:
+    keywords = " ".join(news.keywords or [])
+    return f"{news.title or ''} {keywords}".lower().replace("ё", "е")
+
+
 def _is_rate_news(news) -> bool:
-    rate_words = ("ставка", "цб", "дкп", "ключевая", "фондирован")
-    text = f"{news.title or ''} {' '.join(news.keywords or [])}".lower()
-    return any(word in text for word in rate_words)
+    text = _news_text(news)
+    return any(stem in text for stem in _RATE_STEMS)
 
 
 def _rate_delta_pp(news) -> tuple[float | None, bool]:
@@ -144,7 +154,13 @@ def _fmt_money(value: float) -> str:
     return f"{amount:.0f} ₽"
 
 
-def _apply_fresh_rate_amount(insight: dict, ctx) -> None:
+def _blank_url(value):
+    if isinstance(value, str) and not value.strip():
+        return None
+    return value
+
+
+def _apply_fresh_rate_amount(insight: dict, ctx, warnings: list) -> None:
     """Та же квартальная формула, что в кэшированных разборах о ставке."""
     impact = insight.get("impact")
     if not isinstance(impact, dict) or ctx.news is None or ctx.profile is None:
@@ -195,6 +211,8 @@ def _apply_fresh_rate_amount(insight: dict, ctx) -> None:
         impact["type"] = "neutral"
     delta_text = "2 п.п. (ожидаемое снижение не состоялось)" if assumed else f"{delta:g} п.п."
     impact["formula"] = f"{_fmt_money(base)} ({kind}) × {delta_text} / 100 / 4"
+    if assumed and _ASSUMPTION_WARNING not in warnings:
+        warnings.append(_ASSUMPTION_WARNING)
 
 
 def _ensure_news_in_sources(insight: dict, ctx) -> None:
@@ -211,7 +229,7 @@ def _ensure_news_in_sources(insight: dict, ctx) -> None:
             "id": news.news_id,
             "type": "news",
             "title": news.title,
-            "url": news.url,
+            "url": _blank_url(news.url),
             "published_at": published.isoformat() if published else None,
             "snippet": (news.summary or "")[:300],
         })
@@ -264,7 +282,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         insight["event"] = {
             "event_id": news.news_id,
             "title": news.title,
-            "source_url": news.url,
+            "source_url": _blank_url(news.url),
             "source_type": "external_news",
             "published_at": news.published_at.isoformat(),
             "summary": news.summary,
@@ -274,8 +292,10 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         insight["event"]["published_at"] = ctx.news.published_at.isoformat()
     # 4.1 event field aliases + list->string coercion
     ev = insight["event"]
+    if isinstance(ev.get("source_url"), str) and not ev["source_url"].strip():
+        ev["source_url"] = None
     if not ev.get("source_url"):
-        ev["source_url"] = ev.get("url") or ctx.news.url
+        ev["source_url"] = _blank_url(ev.get("url") or ctx.news.url)
     if not ev.get("source_type"):
         ev["source_type"] = "external_news"
 
@@ -474,8 +494,10 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             ev["event_id"] = ev.get("id") or ev.get("news_id") or ctx.news.news_id
         if isinstance(ev.get("source_url"), str) and "example.com" in ev["source_url"]:
             ev["source_url"] = None
+        if isinstance(ev.get("source_url"), str) and not ev["source_url"].strip():
+            ev["source_url"] = None
         if not ev.get("source_url"):
-            ev["source_url"] = ev.get("url") or ctx.news.url
+            ev["source_url"] = _blank_url(ev.get("url") or ctx.news.url)
         if isinstance(ev.get("source_url"), str) and "example.com" in ev["source_url"]:
             ev["source_url"] = None
         st = ev.get("source_type")
@@ -495,7 +517,9 @@ def _normalize_insight_payload(payload, ctx) -> dict:
 
     # 13.2 bank_perspective: text/summary -> analysis
     bp = insight.get("bank_perspective")
-    if isinstance(bp, dict) and isinstance(bp.get("source_url"), str) and "example.com" in bp["source_url"]:
+    if isinstance(bp, dict) and isinstance(bp.get("source_url"), str) and (
+        not bp["source_url"].strip() or "example.com" in bp["source_url"]
+    ):
         bp["source_url"] = None
     if isinstance(bp, dict) and "analysis" not in bp:
         src = bp.get("text") or bp.get("summary")
@@ -536,7 +560,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         if "(алиас)" in title:
             continue
         url = s.get("url")
-        if isinstance(url, str) and "example.com" in url:
+        if isinstance(url, str) and (not url.strip() or "example.com" in url):
             s["url"] = None
         s.setdefault("title", "Источник")
         cleaned.append(s)
@@ -581,10 +605,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     if isinstance(imp, dict):
         formula_raw = (imp.get("formula") or "")
         formula = formula_raw.lower().replace(" ", "")
-        kw = {k.lower() for k in (ctx.news.keywords or [])}
-        rate_kw = {"ставка", "цб", "дкп", "инфляция", "фондирование", "ключевая"}
-        title_lower = (ctx.news.title or "").lower()
-        is_rate_news = bool(kw & rate_kw) or any(t in title_lower for t in rate_kw)
+        is_rate_news = _is_rate_news(ctx.news)
 
         # Признаки кредитной формулы (широкий детектор)
         credit_markers = [
@@ -653,7 +674,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
                 impx["data_required_hint"] = topic_hints[topic]
                 break
 
-    _apply_fresh_rate_amount(insight, ctx)
+    _apply_fresh_rate_amount(insight, ctx, out.setdefault("warnings", []))
     _ensure_news_in_sources(insight, ctx)
 
     # 13.4c Если в RAG все чанки score=0 (fallback без keyword-match),
