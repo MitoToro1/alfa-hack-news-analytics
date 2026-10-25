@@ -143,6 +143,14 @@
         "snippet": ""
       },
       {
+        "id": "ana_001",
+        "type": "bank_analytics",
+        "title": "Ключевая ставка ЦБ РФ: ставка без изменения на 14,0%, риторика стала жестче",
+        "url": null,
+        "published_at": null,
+        "snippet": ""
+      },
+      {
         "id": "client_context",
         "type": "client_data",
         "title": "Профиль клиента ООО «СтройИнвест»",
