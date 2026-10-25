@@ -37,8 +37,13 @@ function Message({ children }: { children: string }) {
 /** Страница инсайта: «назад к ленте» и либо разбор, либо состояние загрузки/ошибки/пусто. */
 export function InsightPanel({ selected, companyName, state, onRetry, onBack }: InsightPanelProps) {
   let body;
-  if (state.status === "ok" && state.data && selected) {
-    body = <InsightDetailView detail={state.data} feedbackId={selected.insight_id} />;
+  if (state.status === "ok" && state.data) {
+    body = (
+      <InsightDetailView
+        detail={state.data}
+        feedbackId={selected?.insight_id ?? state.data.insight.insight_id}
+      />
+    );
   } else {
     let content;
     if (state.status === "loading") {
