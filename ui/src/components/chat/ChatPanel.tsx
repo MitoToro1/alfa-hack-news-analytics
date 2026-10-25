@@ -102,7 +102,7 @@ export function ChatPanel({
           {turns.length === 0 && idle === "loading" ? (
             <ChatSkeleton />
           ) : turns.length === 0 && idle === "error" ? (
-            <ErrorState message="Не удалось получить ответ агента." onRetry={onRetry} />
+            <ErrorState message="Агент сейчас недоступен. Попробуйте позже." onRetry={onRetry} />
           ) : turns.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Задайте вопрос по выбранной новости или клиенту.

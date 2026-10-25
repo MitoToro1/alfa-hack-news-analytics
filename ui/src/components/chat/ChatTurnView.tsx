@@ -53,7 +53,7 @@ export function ChatTurnView({ turn, sources, onRetry }: ChatTurnViewProps) {
 
       {phase === "loading" ? <TurnSkeleton /> : null}
       {phase === "error" && onRetry ? (
-        <ErrorState message="Не удалось получить ответ агента." onRetry={onRetry} />
+        <ErrorState message="Агент сейчас недоступен. Попробуйте позже." onRetry={onRetry} />
       ) : null}
 
       {playSteps.length > 0 ? (

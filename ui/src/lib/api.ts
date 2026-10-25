@@ -138,10 +138,12 @@ function parseChatReply(body: unknown): AgentReply | null {
   };
 }
 
+const CHAT_TIMEOUT_MS = 60_000;
+
 /**
  * POST {API_URL}/api/chat { insight_id, question } -> { answer }.
- * Если адрес не задан или запрос не удался — демо-ответ из текущего инсайта
- * с demo: true (интерфейс покажет «Агент сейчас недоступен»).
+ * Ошибка, 500, сеть или таймаут — исключение, без демо-ответа.
+ * Демо остаётся только если адрес API не задан.
  */
 export async function askAgent(
   question: string,
@@ -156,19 +158,16 @@ export async function askAgent(
   if (mocked) return mocked.then((reply) => ({ ...reply, traceTotals: null, demo: false }));
 
   if (API_URL && question.trim()) {
-    try {
-      const res = await fetch(`${API_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ insight_id: insightId, question }),
-      });
-      if (res.ok) {
-        const reply = parseChatReply(await res.json());
-        if (reply) return reply;
-      }
-    } catch {
-      // сеть недоступна — ниже отдадим демо-ответ
-    }
+    const res = await fetch(`${API_URL}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ insight_id: insightId, question }),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`POST /api/chat: ${res.status}`);
+    const reply = parseChatReply(await res.json());
+    if (!reply) throw new Error("POST /api/chat: пустой ответ");
+    return reply;
   }
   const eventId = insight?.insight.event?.event_id;
   const recorded = matchedInsightTrace(eventId);
