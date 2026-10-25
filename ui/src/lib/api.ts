@@ -197,7 +197,7 @@ export interface ArbitraryNewsInput {
   url: string | null;
 }
 
-const ARBITRARY_TIMEOUT_MS = 120_000;
+const ARBITRARY_TIMEOUT_MS = 180_000;
 
 /** POST /api/insights/arbitrary. Без адреса API не вызывается. */
 export async function createArbitraryInsight(
@@ -218,13 +218,10 @@ export async function createArbitraryInsight(
     if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
     const payload: unknown = await res.json();
     if (!payload || typeof payload !== "object") throw new Error("Пустой ответ сервера");
-    const insight = (payload as { insight?: unknown }).insight;
-    if (!insight || typeof insight !== "object" || !("insight" in insight)) {
-      throw new Error("Ответ сервера не похож на карточку инсайта");
-    }
-    const detail = insight as InsightDetail;
-    if (!detail.insight?.insight_id) throw new Error("В разборе нет insight_id");
-    return { detail, trace: (payload as { trace?: unknown }).trace ?? [] };
+    const p = payload as { schema_version?: string; insight?: unknown; trace?: unknown };
+    const detail = (p.schema_version ? p : p.insight) as InsightDetail;
+    if (!detail?.insight?.insight_id) throw new Error("Ответ сервера не похож на карточку инсайта");
+    return { detail, trace: (p.trace ?? []) as unknown };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error("Проверка не завершилась за 2 минуты. Попробуйте ещё раз.");
