@@ -19,7 +19,19 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "
 export const DEFAULT_CLIENT_ID = "SYN_1";
 
 async function fetchJson(path: string): Promise<Response> {
-  return fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" } });
+  return fetch(`${API_URL}${path}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
+function sortedFeed(items: InsightCard[]): InsightCard[] {
+  return [...items].sort((a, b) => b.relevance_score - a.relevance_score);
+}
+
+/** Локальная лента, если бэкенд недоступен. */
+function feedFromMocks(clientId: string): InsightCard[] {
+  return sortedFeed(mockFeed(clientId));
 }
 
 /** GET /api/insights?client_id= — лента, по убыванию релевантности. */
@@ -27,50 +39,52 @@ export async function getInsights(
   clientId: string,
   mockMode: MockMode | null = null,
 ): Promise<InsightCard[]> {
-  let items: unknown;
   if (!API_URL) {
     const mocked = applyMockMode<InsightCard[]>(mockMode, []);
     if (mocked) return mocked;
-    items = mockFeed(clientId);
-  } else {
+    return feedFromMocks(clientId);
+  }
+  try {
     const res = await fetchJson(
       `/api/insights?client_id=${encodeURIComponent(clientId)}`,
     );
-    if (!res.ok) throw new Error(`GET /api/insights: ${res.status}`);
-    items = await res.json();
+    if (!res.ok) return feedFromMocks(clientId);
+    const items: unknown = await res.json();
+    if (!Array.isArray(items)) return feedFromMocks(clientId);
+    return sortedFeed(items as InsightCard[]);
+  } catch {
+    return feedFromMocks(clientId);
   }
-  if (!Array.isArray(items)) throw new Error("Лента: ожидался массив");
-  return [...(items as InsightCard[])].sort(
-    (a, b) => b.relevance_score - a.relevance_score,
-  );
 }
 
 /**
  * GET /api/insights/{client_id}/{news_id} — карточка.
- * null — если разбора для этой новости нет (404 или нет в моках).
+ * Если бэкенд ответил ошибкой или сеть оборвалась — карточка из локальных моков.
+ * null — только когда этой новости нет и в моках.
  */
 export async function getInsight(
   clientId: string,
   newsId: string | undefined,
   mockMode: MockMode | null = null,
 ): Promise<InsightDetail | null> {
-  let detail: InsightDetail | null;
   if (!API_URL) {
     const mocked = applyMockMode<InsightDetail | null>(mockMode, null);
     if (mocked) return mocked;
     if (!newsId) return null;
-    detail = mockDetail(clientId, newsId);
-  } else {
-    if (!newsId) return null;
+    return mockDetail(clientId, newsId);
+  }
+  if (!newsId) return null;
+  try {
     const res = await fetchJson(
       `/api/insights/${encodeURIComponent(clientId)}/${encodeURIComponent(newsId)}`,
     );
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`GET /api/insights/…: ${res.status}`);
-    detail = (await res.json()) as InsightDetail;
+    if (!res.ok) return mockDetail(clientId, newsId);
+    const detail = (await res.json()) as InsightDetail;
+    if (!detail?.insight) return mockDetail(clientId, newsId);
+    return detail;
+  } catch {
+    return mockDetail(clientId, newsId);
   }
-  if (detail && !detail.insight) throw new Error("Карточка: нет поля insight");
-  return detail;
 }
 
 /**
