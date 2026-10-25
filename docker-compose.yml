@@ -5,7 +5,8 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health').read()"]
@@ -16,11 +17,9 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: ./ui
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000
-    environment:
-      - INTERNAL_API_URL=http://backend:8000
     container_name: alfa-frontend
     ports:
       - "3000:3000"
