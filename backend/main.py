@@ -55,6 +55,7 @@ REQUIRED_ENV = (
 AGENT_TIMEOUT_SEC = 150.0
 CHAT_TIMEOUT_SEC = 60.0
 CACHE_DIR = PROJECT_ROOT / "evals" / "insights"
+USER_INSIGHTS_DIR = PROJECT_ROOT / "data" / "user_insights"
 
 _llm: RealLLMClient | None = None
 _runner: AgentRunner | None = None
@@ -168,6 +169,59 @@ def _warm_cache() -> int:
     return count
 
 
+def _safe_id(value: str) -> bool:
+    return bool(value) and value not in {".", ".."} and "/" not in value and "\\" not in value
+
+
+def _persist_user_insight(client_id: str, insight_id: str, full: dict, trace: list) -> None:
+    """Атомарно пишет разбор /check. Ошибка записи не ломает ответ."""
+    if not _safe_id(client_id) or not _safe_id(insight_id):
+        log.warning("Skip persist: unsafe id %s/%s", client_id, insight_id)
+        return
+    try:
+        folder = USER_INSIGHTS_DIR / client_id
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{insight_id}.json"
+        tmp = target.with_suffix(".json.tmp")
+        payload = {"full": full, "trace": trace}
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, default=str), encoding="utf-8")
+        tmp.replace(target)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Failed to persist user insight %s: %s", insight_id, exc)
+
+
+def _load_user_insights() -> int:
+    """Подгружает сохранённые /check в кэш. В ленту они не попадают: source != preloaded."""
+    if not USER_INSIGHTS_DIR.exists():
+        return 0
+    count = 0
+    for path in sorted(USER_INSIGHTS_DIR.glob("*/*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            full = data.get("full") if isinstance(data, dict) else None
+            if not isinstance(full, dict):
+                log.warning("Skip %s: no full insight", path.name)
+                continue
+            ins = full.get("insight") or {}
+            iid = ins.get("insight_id")
+            cid = (ins.get("client_context") or {}).get("client_id")
+            nid = (ins.get("event") or {}).get("event_id")
+            if not (iid and cid):
+                log.warning("Skip %s: missing id fields", path.name)
+                continue
+            if _cache.get(iid, {}).get("source") == "preloaded":
+                continue
+            trace = data.get("trace") if isinstance(data.get("trace"), list) else []
+            _cache[iid] = {"full": full, "trace": trace, "source": "arbitrary"}
+            if nid:
+                _by_event[(cid, nid)] = iid
+            count += 1
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Skip %s: %s", path.name, exc)
+    log.info("User insights loaded: %d", count)
+    return count
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     missing = _missing_env()
@@ -179,6 +233,7 @@ async def lifespan(app: FastAPI):
         log.error("Скопируйте .env.example в .env и заполните. Ручки вернут 500.")
         log.error("=" * 60)
     _warm_cache()
+    _load_user_insights()
     log.info("Backend ready on http://0.0.0.0:8000 (docs: /docs)")
     yield
     global _llm
@@ -387,6 +442,7 @@ async def arbitrary(payload: ArbitraryRequest):
     if "impact" in full.get("insight", {}) and full["insight"]["impact"]:
         full["insight"]["impact"]["formula"] = None
     _cache[iid] = {"full": full, "trace": trace, "source": "arbitrary"}
+    _persist_user_insight(payload.client_id, iid, full, trace)
     return {**full, "trace": trace}
 
 

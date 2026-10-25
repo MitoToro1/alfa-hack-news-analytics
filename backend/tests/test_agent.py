@@ -93,6 +93,30 @@ def test_unknown_news_raises():
         _run(runner.run(client_id="SYN_1", news_id="news_999"))
 
 
+def test_user_checked_insight_survives_reload(tmp_path, monkeypatch):
+    import main as backend_main
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(backend_main, "USER_INSIGHTS_DIR", tmp_path)
+    insight_id = "ins_SYN_1_user_persist"
+    full = {
+        "status": "ok",
+        "insight": {
+            "insight_id": insight_id,
+            "client_context": {"client_id": "SYN_1"},
+            "event": {"event_id": "user_persist", "title": "Проверка"},
+        },
+    }
+    backend_main._persist_user_insight("SYN_1", insight_id, full, [{"index": 0}])
+    backend_main._cache.pop(insight_id, None)
+    with TestClient(backend_main.app) as client:
+        response = client.get(f"/api/insights/SYN_1/{insight_id}")
+        assert response.status_code == 200
+        assert response.json()["insight"]["insight_id"] == insight_id
+        feed = client.get("/api/insights", params={"client_id": "SYN_1"})
+        assert insight_id not in {item["insight_id"] for item in feed.json()}
+
+
 def test_bank_of_russia_title_is_rate_news():
     news = SimpleNamespace(title="Банк России сохранил ключевую ставку", keywords=[])
     assert _is_rate_news(news) is True
