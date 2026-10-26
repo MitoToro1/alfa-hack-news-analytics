@@ -141,11 +141,43 @@ def _fake_cached_trace(insight_id: str) -> list[dict]:
     ]
 
 
+NEWS_PATH = PROJECT_ROOT / "mock_data" / "news.json"
+
+
+def _load_news_meta() -> dict[str, dict]:
+    """news_id -> {url, source} из mock_data/news.json (ссылки только проверенные)."""
+    try:
+        items = json.loads(NEWS_PATH.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("news meta not loaded: %s", exc)
+        return {}
+    return {n["news_id"]: n for n in items if isinstance(n, dict) and n.get("news_id")}
+
+
+def _attach_news_meta(data: dict, meta: dict[str, dict]) -> dict:
+    """Добавляет к готовому разбору ссылку на первоисточник и название издания, если их нет."""
+    ins = data.get("insight") or {}
+    event = ins.get("event") or {}
+    news = meta.get(event.get("event_id") or "")
+    if not news:
+        return data
+    url = news.get("url")
+    if url and not event.get("source_url"):
+        event["source_url"] = url
+    if news.get("source") and not event.get("source_name"):
+        event["source_name"] = news["source"]
+    for src in ins.get("sources") or []:
+        if isinstance(src, dict) and src.get("id") == event.get("event_id") and url and not src.get("url"):
+            src["url"] = url
+    return data
+
+
 def _warm_cache() -> int:
     if not CACHE_DIR.exists():
         log.warning("Cache dir not found: %s", CACHE_DIR)
         return 0
     count = 0
+    news_meta = _load_news_meta()
     for p in sorted(CACHE_DIR.glob("*.json")):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
@@ -159,7 +191,7 @@ def _warm_cache() -> int:
             real_trace = data.get("trace")
             if not real_trace:
                 real_trace = _fake_cached_trace(iid)
-            data = _sanitize_insight(data)
+            data = _attach_news_meta(_sanitize_insight(data), news_meta)
             _cache[iid] = {"full": data, "trace": real_trace, "source": "preloaded"}
             _by_event[(cid, nid)] = iid
             count += 1
