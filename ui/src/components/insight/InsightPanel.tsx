@@ -51,12 +51,25 @@ export function InsightPanel({ selected, companyName, state, onRetry, onBack }: 
     } else if (state.status === "error") {
       content = (
         <div className="rounded-card bg-card p-6">
-          <ErrorState message="Не удалось загрузить разбор." onRetry={onRetry} />
+          <ErrorState
+            title="Не удалось загрузить разбор"
+            message="Сервер не ответил или ответил с ошибкой."
+            hint="Нажмите «Повторить» или вернитесь в ленту."
+            onRetry={onRetry}
+          />
         </div>
       );
     } else if (!selected) {
       // Панель открыта по ?news=, но такого id в ленте нет.
-      content = <Message>Новость не найдена</Message>;
+      content = (
+        <div className="rounded-card bg-card p-6">
+          <ErrorState
+            title="Разбор не найден"
+            message="Такой новости нет в ленте этого клиента: ссылка устарела или относится к другому клиенту."
+            hint="Вернитесь в ленту и выберите новость из списка."
+          />
+        </div>
+      );
     } else {
       content = <Message>Для этой новости разбор пока не готов.</Message>;
     }

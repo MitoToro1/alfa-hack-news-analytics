@@ -51,7 +51,12 @@ export function NewsFeed({ state, companyName, clientId, onSelect, onRetry }: Ne
   } else if (state.status === "error") {
     body = (
       <div className="rounded-card bg-card p-6">
-        <ErrorState message="Не удалось загрузить ленту." onRetry={onRetry} />
+        <ErrorState
+          title="Не удалось загрузить ленту"
+          message="Сервер не ответил или ответил с ошибкой."
+          hint="Проверьте подключение и нажмите «Повторить»."
+          onRetry={onRetry}
+        />
       </div>
     );
   } else if (state.data.length === 0) {
