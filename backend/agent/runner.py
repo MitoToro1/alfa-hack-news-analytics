@@ -1184,9 +1184,10 @@ def _build_fallback_insight(ctx, reason: str = "") -> "InsightDetail":
                     interpretation["why_it_matters"]["text"] = why["text"].strip()
             except Exception:
                 pass
+    # Техническую причину (тексты исключений, pydantic) пишем только в лог, не в UI.
     warnings = [FALLBACK_NOTE]
     if reason:
-        warnings.append(f"fallback: {reason[:200]}")
+        log.warning("fallback insight: %s", reason[:500])
     payload = {
         "status": "partial",
         "generated_at": datetime.now(timezone.utc).isoformat(),

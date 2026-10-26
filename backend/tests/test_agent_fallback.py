@@ -74,3 +74,14 @@ def test_fallback_object_validates_against_schema():
     assert again.insight.impact.amount_rub is None
     assert again.insight.bank_perspective is None
     assert again.insight.relevance.score == ctx.rank_result.score
+
+
+def test_fallback_warnings_hide_technical_reason():
+    from agent.runner import _build_fallback_insight
+    from tests.test_section_coercion import _ctx
+
+    ctx, _ = _ctx()
+    detail = _build_fallback_insight(ctx, "interpret: 1 validation error for InsightDetail")
+    assert detail.warnings == [FALLBACK_NOTE]
+    assert detail.status.value == "partial"
+
