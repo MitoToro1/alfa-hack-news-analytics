@@ -50,7 +50,12 @@ export function WeeklyInsightsBlock({
       </div>
     );
   } else if (state.status === "error") {
-    body = <ErrorState message="Не удалось загрузить инсайты." onRetry={onRetry} />;
+    body = <ErrorState
+        title="Не удалось загрузить инсайты"
+        message="Сервер не ответил или ответил с ошибкой."
+        hint="Нажмите «Повторить» или откройте ленту позже."
+        onRetry={onRetry}
+      />;
   } else if (items.length === 0) {
     body = <p className="text-sm text-muted-foreground">Пока нет новостей для клиента</p>;
   } else {

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import copy
 import json
 import logging
 import os
@@ -13,7 +15,7 @@ from typing import Awaitable, Callable
 from agent.json_utils import extract_json
 from agent.llm import LLMClient
 from agent.state import AgentContext, AgentState, TraceStep
-from schemas.insight import InsightDetail
+from schemas.insight import InsightDetail, Section
 from schemas.plan import AgentPlan
 from schemas.rank import RankResult
 from tools.analytics import search_alfa_analytics
@@ -430,6 +432,90 @@ def _ensure_news_in_sources(insight: dict, ctx) -> None:
         impact["type"] = "neutral"
 
 
+def _coerce_section(item):
+    """LLM sometimes returns a section as a plain string: coerce to a Section dict."""
+    if isinstance(item, dict):
+        return item
+    if isinstance(item, str):
+        text = item.strip()
+        return {"text": text, "claim_type": "ai_inference", "citations": []} if text else None
+    if isinstance(item, (int, float)):
+        return {"text": str(item), "claim_type": "ai_inference", "citations": []}
+    return None
+
+
+def _coerce_section_list(val):
+    if val is None:
+        return []
+    if isinstance(val, (dict, str)):
+        val = [val]
+    if not isinstance(val, list):
+        return []
+    return [sec for sec in (_coerce_section(x) for x in val) if sec is not None]
+
+
+def _coerce_interpretation(interp) -> None:
+    if not isinstance(interp, dict):
+        return
+    why = interp.get("why_it_matters")
+    if isinstance(why, list):
+        why = " ".join(str(x) for x in why if x)
+    if isinstance(why, str):
+        interp["why_it_matters"] = {"text": why.strip() or "\u2014", "claim_type": "ai_inference", "citations": []}
+    for key in ("risks", "opportunities", "actions"):
+        if key in interp:
+            interp[key] = _coerce_section_list(interp.get(key))
+
+
+def _as_text(value):
+    """Dict/list from LLM where schema wants a string -> plain text."""
+    if isinstance(value, dict):
+        for key in ("text", "analysis", "summary", "description", "reasoning"):
+            if isinstance(value.get(key), str):
+                return value[key]
+        return " ".join(str(v) for v in value.values() if isinstance(v, str))
+    if isinstance(value, list):
+        return " ".join(_as_text(v) if isinstance(v, (dict, list)) else str(v) for v in value if v)
+    return value
+
+
+_CLIENT_ID_RE = re.compile(r"^SYN_\d+$")
+
+
+def _coerce_string_fields(insight: dict) -> None:
+    """Fields typed as str in the schema that LLM sometimes returns as objects."""
+    bp = insight.get("bank_perspective")
+    if isinstance(bp, dict):
+        for key in ("analysis", "source_title", "source_url"):
+            if isinstance(bp.get(key), (dict, list)):
+                bp[key] = _as_text(bp[key]) or None
+        if bp.get("analysis") is None or bp.get("analysis") == "":
+            insight["bank_perspective"] = None
+    elif isinstance(bp, str):
+        insight["bank_perspective"] = {"analysis": bp} if bp.strip() else None
+    summ = insight.get("ai_summary")
+    if isinstance(summ, dict) and isinstance(summ.get("text"), (dict, list)):
+        summ["text"] = _as_text(summ["text"])
+    elif isinstance(summ, str):
+        insight["ai_summary"] = {"text": summ}
+    rel = insight.get("relevance")
+    if isinstance(rel, dict) and isinstance(rel.get("reasoning"), (dict, list)):
+        rel["reasoning"] = _as_text(rel["reasoning"])
+    ev = insight.get("event")
+    if isinstance(ev, dict):
+        for key in ("title", "summary"):
+            if isinstance(ev.get(key), dict):
+                ev[key] = _as_text(ev[key])
+    # LLM sometimes lists client ids (SYN_N) as news sources - they are not sources
+    sources = insight.get("sources")
+    if isinstance(sources, list):
+        insight["sources"] = [
+            src for src in sources
+            if not (isinstance(src, dict) and isinstance(src.get("id"), str)
+                    and _CLIENT_ID_RE.match(src["id"].strip()))
+        ]
+
+
 def _normalize_insight_payload(payload, ctx) -> dict:
     """Терпимая нормализация сырого JSON интерпретатора до валидации Pydantic."""
     if not isinstance(payload, dict):
@@ -455,6 +541,9 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         out["insight"] = insight
 
     insight = out["insight"]
+    if isinstance(insight, dict):
+        _coerce_interpretation(insight.get("interpretation"))
+        _coerce_string_fields(insight)
 
     # 3. client_context
     if "client_context" not in insight:
@@ -549,8 +638,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     # 7. risks / opportunities / actions: dict -> [Section]
     for key in ["risks", "opportunities", "actions"]:
         val = insight.get(key)
-        if isinstance(val, dict):
-            val = [val]
+        if isinstance(val, (dict, str)) or (isinstance(val, list) and any(isinstance(x, str) for x in val)):
+            val = _coerce_section_list(val)
         if isinstance(val, list):
             normalized_items = []
             for item in val:
@@ -637,6 +726,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         st = s.get("type")
         if st == "fact":
             s["type"] = "news"
+        elif st in ("client_profile", "client_context", "internal_profile", "internal_data", "profile"):
+            s["type"] = "client_data"
         elif st not in ("news", "bank_analytics", "client_data"):
             s["type"] = "news"
         s.setdefault("title", "Источник")
@@ -996,6 +1087,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             sec["citations"] = []
 
     interp2 = insight.get("interpretation") or {}
+    _coerce_interpretation(interp2)
     if isinstance(interp2.get("why_it_matters"), dict):
         _ensure_text(interp2["why_it_matters"])
     for k in ("risks", "opportunities", "actions"):
@@ -1021,6 +1113,113 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             _final_clean(step)
 
     return out
+
+
+AGENT_INTERNAL_DEADLINE_SEC = float(os.environ.get("AGENT_INTERNAL_DEADLINE_SEC", "135"))
+INTERPRET_RETRY_MIN_SEC = float(os.environ.get("INTERPRET_RETRY_MIN_SEC", "70"))
+FALLBACK_NOTE = "Разбор упрощён: модель не успела вернуть полный ответ. Повторите проверку позже."
+
+
+def _remaining_sec(ctx) -> float:
+    deadline = getattr(ctx, "deadline", None)
+    if deadline is None:
+        return float("inf")
+    return deadline - time.monotonic()
+
+
+def _build_fallback_insight(ctx, reason: str = "") -> "InsightDetail":
+    """Minimal schema-valid partial insight when LLM output is unusable or time ran out."""
+    news = ctx.news
+    profile = ctx.profile
+    published = getattr(news, "published_at", None) or datetime.now(timezone.utc)
+    summary = (getattr(news, "summary", None) or getattr(news, "body", None) or news.title or "")[:500]
+    rank = getattr(ctx, "rank_result", None)
+    if rank is not None:
+        relevance = {
+            "score": float(rank.score),
+            "reasoning": rank.reasoning or "-",
+            "matched_features": list(rank.matched_features or []),
+        }
+    else:
+        relevance = {"score": 0.0, "reasoning": "Оценка релевантности не завершена.", "matched_features": []}
+    sources = [
+        {
+            "id": news.news_id,
+            "type": "news",
+            "title": news.title,
+            "url": _blank_url(getattr(news, "url", None)),
+            "published_at": published.isoformat() if hasattr(published, "isoformat") else None,
+            "snippet": summary[:300],
+        },
+        {
+            "id": "client_context",
+            "type": "client_data",
+            "title": f"Профиль клиента {profile.company_name}",
+        },
+    ]
+    interpretation = {
+        "why_it_matters": {"text": FALLBACK_NOTE, "claim_type": "ai_inference", "citations": []},
+        "risks": [], "opportunities": [], "actions": [],
+    }
+    partial = getattr(ctx, "last_interpret_payload", None)
+    if isinstance(partial, dict):
+        ins = partial.get("insight") if isinstance(partial.get("insight"), dict) else partial
+        raw = ins.get("interpretation") if isinstance(ins, dict) else None
+        if isinstance(raw, dict):
+            try:
+                raw = json.loads(json.dumps(raw, default=str))
+                _coerce_interpretation(raw)
+                for key in ("risks", "opportunities", "actions"):
+                    good = []
+                    for sec in raw.get(key) or []:
+                        try:
+                            good.append(Section.model_validate(
+                                {"text": sec.get("text"), "claim_type": "ai_inference", "citations": []}
+                            ).model_dump())
+                        except Exception:
+                            continue
+                    interpretation[key] = good
+                why = raw.get("why_it_matters")
+                if isinstance(why, dict) and isinstance(why.get("text"), str) and why["text"].strip():
+                    interpretation["why_it_matters"]["text"] = why["text"].strip()
+            except Exception:
+                pass
+    # Техническую причину (тексты исключений, pydantic) пишем только в лог, не в UI.
+    warnings = [FALLBACK_NOTE]
+    if reason:
+        log.warning("fallback insight: %s", reason[:500])
+    payload = {
+        "status": "partial",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "warnings": warnings,
+        "insight": {
+            "insight_id": f"ins_{ctx.client_id}_{ctx.news_id}",
+            "client_context": {
+                "client_id": profile.client_id,
+                "company_name": profile.company_name,
+                "industry": profile.industry,
+                "products": list(profile.products or []),
+            },
+            "event": {
+                "event_id": news.news_id,
+                "title": news.title,
+                "source_url": _blank_url(getattr(news, "url", None)),
+                "source_type": "external_news",
+                "published_at": published.isoformat() if hasattr(published, "isoformat") else published,
+                "summary": summary or news.title,
+                "key_facts": [],
+            },
+            "relevance": relevance,
+            "interpretation": interpretation,
+            "impact": {"amount_rub": None, "type": "neutral", "needs_data": True,
+                       "data_required_hint": "Расчёт эффекта не выполнен: упрощённый разбор."},
+            "impact_chain": [],
+            "bank_perspective": None,
+            "ai_summary": {"text": FALLBACK_NOTE, "model": "fallback", "disclaimer": "Упрощённый разбор без полного ответа модели."},
+            "sources": sources,
+        },
+    }
+    return InsightDetail.model_validate(payload)
 
 
 class AgentError(Exception):
@@ -1211,7 +1410,9 @@ class AgentRunner:
 
     async def run(self, client_id: str, news_id: str) -> InsightDetail:
         ctx = AgentContext(client_id=client_id, news_id=news_id)
+        ctx.deadline = time.monotonic() + AGENT_INTERNAL_DEADLINE_SEC
         self.last_ctx = ctx
+        soft_states = (AgentState.RANK, AgentState.INTERPRET, AgentState.CRITIC)
         try:
             _verbose = os.environ.get("LLM_VERBOSE", "0") == "1"
             while ctx.state not in (AgentState.DONE, AgentState.FAILED):
@@ -1220,11 +1421,24 @@ class AgentRunner:
                     raise AgentError(f"Нет обработчика для состояния {ctx.state}", ctx)
                 if _verbose:
                     print(f"[RUNNER] -> {ctx.state.value} client={ctx.client_id} news={ctx.news_id}", file=sys.stderr)
-                    _t = time.time()
-                    await handler(ctx)
-                    print(f"[RUNNER] <- {ctx.state.value} ({time.time() - _t:.2f}s)", file=sys.stderr)
+                _t = time.time()
+                if ctx.state in soft_states and ctx.news is not None and ctx.profile is not None:
+                    current = ctx.state
+                    try:
+                        await asyncio.wait_for(handler(ctx), timeout=max(_remaining_sec(ctx), 0.01))
+                    except Exception as exc:  # noqa: BLE001 - incl. TimeoutError / AgentError
+                        reason = "internal deadline" if isinstance(exc, asyncio.TimeoutError) else str(exc)
+                        log.warning("soft-fail at %s: %s", current.value, reason)
+                        if current in (AgentState.CRITIC, AgentState.INTERPRET) and ctx.insight is not None:
+                            ctx.warnings.append(f"{current.value} skipped, previous insight kept: {reason[:200]}")
+                        else:
+                            ctx.insight = _build_fallback_insight(ctx, f"{current.value}: {reason}")
+                            ctx.warnings.append(FALLBACK_NOTE)
+                        ctx.state = AgentState.DONE
                 else:
                     await handler(ctx)
+                if _verbose:
+                    print(f"[RUNNER] <- {ctx.state.value} ({time.time() - _t:.2f}s)", file=sys.stderr)
         except AgentError:
             raise
         except Exception as exc:
@@ -1234,6 +1448,9 @@ class AgentRunner:
             raise AgentError(f"Agent failed at {failed.value}: {exc}", ctx) from exc
 
         if ctx.state == AgentState.FAILED:
+            if ctx.news is not None and ctx.profile is not None:
+                ctx.insight = _build_fallback_insight(ctx, "agent failed")
+                return ctx.insight
             raise AgentError("Agent failed", ctx)
         if ctx.insight is None:
             raise AgentError("Agent finished without insight", ctx)
@@ -1328,12 +1545,34 @@ class AgentRunner:
             purpose="interpret",
             ctx=ctx,
         )
+        payload = None
         try:
-            payload = _normalize_insight_payload(extract_json(text), ctx)
+            raw_json = extract_json(text)
+            ctx.last_interpret_payload = copy.deepcopy(raw_json)
+            payload = _normalize_insight_payload(raw_json, ctx)
             detail = InsightDetail.model_validate(payload)
-        except Exception as exc:
-            log.debug("RAW LLM OUTPUT (interpret): %s", text)
-            raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
+        except Exception as first_exc:
+            # one retry only if enough time budget remains; otherwise fallback upstream
+            remaining = _remaining_sec(ctx)
+            if remaining <= INTERPRET_RETRY_MIN_SEC:
+                raise AgentError(f"interpret invalid, no time for retry ({remaining:.0f}s): {first_exc}", ctx) from first_exc
+            log.warning("interpret validation failed, retrying once: %s", first_exc)
+            text, usage = await asyncio.wait_for(
+                self.llm.complete(
+                    system=PROMPTS["interpret"],
+                    user=build_interpret_user_prompt(ctx),
+                    model=self.model,
+                    purpose="interpret",
+                    ctx=ctx,
+                ),
+                timeout=max(remaining - 5, 1),
+            )
+            try:
+                payload = _normalize_insight_payload(extract_json(text), ctx)
+                detail = InsightDetail.model_validate(payload)
+            except Exception as exc:
+                log.debug("RAW LLM OUTPUT (interpret): %s", text)
+                raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
         ctx.insight = detail
         self._record(ctx, started, f"status={detail.status.value}", llm_usage=usage)
         ctx.state = AgentState.CRITIC
@@ -1369,6 +1608,8 @@ class AgentRunner:
             return
 
         current = ctx.retries.get("critic", 0)
+        if ctx.insight is not None and _remaining_sec(ctx) <= INTERPRET_RETRY_MIN_SEC:
+            current = self.max_retries  # no time for another interpret round
         if current >= self.max_retries:
             ctx.warnings.extend(warns)
             # Soft fail: если инсайт уже валиден — отдаём его, а не падаем.

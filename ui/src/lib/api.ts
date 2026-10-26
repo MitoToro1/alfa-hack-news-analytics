@@ -11,6 +11,14 @@ import {
 } from "../demo/demo-reply";
 import type { InsightCard, InsightDetail, InsightTrace, TraceStep } from "@/types/insight";
 import { applyMockMode, type MockMode } from "./mock-mode";
+import {
+  ApiError,
+  OFFLINE_ERROR,
+  TIMEOUT_ERROR,
+  UNKNOWN_ERROR,
+  describeHttpError,
+  serverDetail,
+} from "./api-errors";
 import type { AgentAnswer } from "./types";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
@@ -215,24 +223,30 @@ export async function createArbitraryInsight(
       body: JSON.stringify(input),
       signal: controller.signal,
     });
-    if (res.status === 504) {
-      throw new Error("Агент не успел за отведённое время. Попробуйте ещё раз");
+    if (!res.ok) {
+      let errBody: unknown = null;
+      try {
+        errBody = await res.json();
+      } catch {
+        errBody = null;
+      }
+      throw new ApiError(describeHttpError(res.status, serverDetail(errBody)), res.status);
     }
-    if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
     const payload: unknown = await res.json();
-    if (!payload || typeof payload !== "object") throw new Error("Пустой ответ сервера");
+    if (!payload || typeof payload !== "object") throw new ApiError({ ...UNKNOWN_ERROR, message: "Сервер вернул пустой ответ." });
     const p = payload as { schema_version?: string; insight?: unknown; trace?: unknown };
     const detail = (p.schema_version ? p : p.insight) as InsightDetail;
-    if (!detail?.insight?.insight_id) throw new Error("Ответ сервера не похож на карточку инсайта");
+    if (!detail?.insight?.insight_id) throw new ApiError({ ...UNKNOWN_ERROR, message: "Сервер вернул ответ в неожиданном формате." });
     return { detail, trace: (p.trace ?? []) as unknown };
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("Проверка не завершилась за 3 минуты. Попробуйте ещё раз.");
+      throw new ApiError(TIMEOUT_ERROR);
     }
     if (error instanceof TypeError || (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message))) {
-      throw new Error("Нет связи с сервером агента");
+      throw new ApiError(OFFLINE_ERROR);
     }
-    throw error instanceof Error ? error : new Error("Не удалось проверить новость");
+    throw new ApiError(UNKNOWN_ERROR);
   } finally {
     clearTimeout(timer);
   }

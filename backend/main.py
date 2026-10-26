@@ -269,6 +269,10 @@ async def log_requests(request, call_next):
     return response
 
 
+ARBITRARY_TITLE_MAX = 500
+ARBITRARY_BODY_MAX = 20_000  # = BODY_MAX in ui CheckNewsScreen.tsx
+
+
 class ArbitraryRequest(BaseModel):
     client_id: str
     title: str
@@ -377,6 +381,16 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
         cached = _cache[iid]
         return {**cached["full"], "trace": cached["trace"]}
 
+    # bare news id of an already analysed fresh news (user_xxx) -> cached ins_<client>_<news>
+    if not refresh:
+        iid = f"ins_{client_id}_{news_id}"
+        cached = _cache.get(iid)
+        if cached:
+            cached_client = cached["full"].get("insight", {}).get("client_context", {}).get("client_id")
+            if cached_client == client_id:
+                log.info("CACHE HIT by derived insight_id %s/%s -> %s", client_id, news_id, iid)
+                return {**cached["full"], "trace": cached["trace"]}
+
     log.info("CACHE MISS %s/%s, calling agent...", client_id, news_id)
     runner = _get_runner()
     try:
@@ -408,12 +422,26 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
     return {**full, "trace": trace}
 
 
+def _safe_http_url(url):
+    """Only http(s) links reach the card: javascript:/data: etc. are dropped."""
+    if not isinstance(url, str):
+        return None
+    url = url.strip()
+    if not url or len(url) > 2000 or not url.lower().startswith(("http://", "https://")):
+        return None
+    return url
+
+
 @app.post("/api/insights/arbitrary")
 async def arbitrary(payload: ArbitraryRequest):
     if payload.client_id not in ALLOWED_CLIENTS:
         raise HTTPException(404, f"Unknown client_id: {payload.client_id}. Allowed: {sorted(ALLOWED_CLIENTS)}")
     if not payload.title.strip() or not payload.body.strip():
-        raise HTTPException(422, "title and body must be non-empty")
+        raise HTTPException(422, "Нужны заголовок и текст новости.")
+    if len(payload.title.strip()) > ARBITRARY_TITLE_MAX:
+        raise HTTPException(422, f"Заголовок длиннее {ARBITRARY_TITLE_MAX} символов.")
+    if len(payload.body.strip()) > ARBITRARY_BODY_MAX:
+        raise HTTPException(422, f"Текст длиннее {ARBITRARY_BODY_MAX:,} символов.".replace(",", " "))
 
     runner = _get_runner()
     try:
@@ -423,7 +451,7 @@ async def arbitrary(payload: ArbitraryRequest):
                     client_id=payload.client_id,
                     title=payload.title.strip(),
                     body=payload.body.strip(),
-                    url=payload.url.strip() if payload.url and payload.url.strip() else None,
+                    url=_safe_http_url(payload.url),
                 ),
                 timeout=AGENT_TIMEOUT_SEC,
             )
@@ -433,6 +461,8 @@ async def arbitrary(payload: ArbitraryRequest):
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, BudgetExceeded) or isinstance(exc.__cause__, BudgetExceeded):
+            raise HTTPException(429, "Дневной лимит проверок исчерпан. Попробуйте завтра.")
         log.exception("Unhandled error in arbitrary")
         raise HTTPException(500, f"Agent error: {exc}")
 

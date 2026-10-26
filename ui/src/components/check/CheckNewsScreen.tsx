@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { CheckProgress } from "@/components/check/CheckProgress";
 import type { TracePlayStep } from "@/components/trace/TracePlayback";
 import { createArbitraryInsight, isApiConfigured } from "@/lib/api";
+import { toFriendly, type FriendlyError } from "@/lib/api-errors";
+import { ErrorState } from "@/components/states/ErrorState";
 import { clientPublicLabel } from "@/utils/client-label";
 import { humanStepNote } from "@/utils/display-text";
 import { saveClient, savedClientSnapshot, subscribeClient } from "@/components/layout/client-storage";
@@ -17,6 +19,7 @@ import { useAgentChat } from "@/lib/use-agent-chat";
 import type { InsightDetail } from "@/types/insight";
 
 const BODY_MAX = 20_000;
+const TITLE_MAX = 500;
 const EXAMPLE_HREF = "/?client=SYN_2&news=ins_SYN_2_news_001";
 const CLIENTS = ["SYN_1", "SYN_2", "SYN_3"] as const;
 
@@ -71,7 +74,7 @@ export function CheckNewsScreen() {
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("");
   const [fieldError, setFieldError] = useState("");
-  const [requestError, setRequestError] = useState("");
+  const [requestError, setRequestError] = useState<FriendlyError | null>(null);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ detail: InsightDetail; steps: TracePlayStep[] } | null>(
     null,
@@ -90,16 +93,26 @@ export function CheckNewsScreen() {
     const trimmedTitle = title.trim();
     const trimmedBody = body.trim();
     if (!trimmedTitle || !trimmedBody) {
-      setFieldError("Нужны заголовок и текст новости.");
+      setFieldError(
+        !trimmedTitle && !trimmedBody
+          ? "Заполните заголовок и текст новости — без них агенту нечего разбирать."
+          : !trimmedTitle
+            ? "Добавьте заголовок новости."
+            : "Добавьте текст новости — хватит пары абзацев.",
+      );
+      return;
+    }
+    if (trimmedTitle.length > TITLE_MAX) {
+      setFieldError(`Заголовок длиннее ${TITLE_MAX} символов — сократите его.`);
       return;
     }
     if (trimmedBody.length > BODY_MAX) {
-      setFieldError(`Текст длиннее ${BODY_MAX.toLocaleString("ru-RU")} символов.`);
+      setFieldError(`Текст длиннее ${BODY_MAX.toLocaleString("ru-RU")} символов — оставьте главное.`);
       return;
     }
     setFieldError("");
     if (!live) return;
-    setRequestError("");
+    setRequestError(null);
     setPending(true);
     setResult(null);
     setChatOpen(false);
@@ -113,7 +126,7 @@ export function CheckNewsScreen() {
       saveClient(clientId);
       setResult({ detail: response.detail, steps: toPlaySteps(response.trace) });
     } catch (error) {
-      setRequestError(error instanceof Error ? error.message : "Не удалось проверить новость");
+      setRequestError(toFriendly(error));
     } finally {
       setPending(false);
     }
@@ -135,6 +148,7 @@ export function CheckNewsScreen() {
           <section className="flex flex-col gap-4" aria-label="Проверить свою новость">
             <h1 className="text-3xl leading-tight font-bold">Проверить свою новость</h1>
             <form
+              noValidate
               className="flex flex-col gap-3 rounded-card bg-card p-5"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -161,8 +175,12 @@ export function CheckNewsScreen() {
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   required
+                  maxLength={TITLE_MAX}
                   className="h-9 rounded-lg border border-border px-3"
                 />
+                <span className="text-xs text-muted-foreground">
+                  {title.length} / {TITLE_MAX}
+                </span>
               </label>
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium">Текст новости</span>
@@ -187,7 +205,11 @@ export function CheckNewsScreen() {
                   className="h-9 rounded-lg border border-border px-3"
                 />
               </label>
-              {fieldError ? <p className="text-sm text-risk">{fieldError}</p> : null}
+              {fieldError ? (
+                <p role="alert" className="text-sm text-risk">
+                  {fieldError}
+                </p>
+              ) : null}
               {!live ? (
                 <div className="rounded-lg bg-importance-medium/10 p-3 text-sm">
                   <p>Живой агент не подключён: укажите NEXT_PUBLIC_API_URL</p>
@@ -201,14 +223,23 @@ export function CheckNewsScreen() {
               </Button>
             </form>
 
-            {pending ? <CheckProgress /> : null}
+            {pending ? (
+              <div className="flex flex-col gap-3 rounded-card bg-card p-5" aria-live="polite">
+                <p className="text-sm font-medium">
+                  Агент анализирует новость — обычно 30–60 секунд, максимум около 2 минут.
+                </p>
+                <CheckProgress />
+              </div>
+            ) : null}
 
             {requestError ? (
-              <div className="rounded-card bg-card p-5 text-sm">
-                <p>{requestError}</p>
-                <Button type="button" onClick={() => void submit()} className="mt-3 rounded-xl">
-                  Повторить
-                </Button>
+              <div className="rounded-card border-l-4 border-risk bg-card p-5">
+                <ErrorState
+                  title={requestError.title}
+                  message={requestError.message}
+                  hint={requestError.hint}
+                  onRetry={() => void submit()}
+                />
               </div>
             ) : null}
 
