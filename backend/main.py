@@ -422,6 +422,16 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
     return {**full, "trace": trace}
 
 
+def _safe_http_url(url):
+    """Only http(s) links reach the card: javascript:/data: etc. are dropped."""
+    if not isinstance(url, str):
+        return None
+    url = url.strip()
+    if not url or len(url) > 2000 or not url.lower().startswith(("http://", "https://")):
+        return None
+    return url
+
+
 @app.post("/api/insights/arbitrary")
 async def arbitrary(payload: ArbitraryRequest):
     if payload.client_id not in ALLOWED_CLIENTS:
@@ -441,7 +451,7 @@ async def arbitrary(payload: ArbitraryRequest):
                     client_id=payload.client_id,
                     title=payload.title.strip(),
                     body=payload.body.strip(),
-                    url=payload.url.strip() if payload.url and payload.url.strip() else None,
+                    url=_safe_http_url(payload.url),
                 ),
                 timeout=AGENT_TIMEOUT_SEC,
             )
