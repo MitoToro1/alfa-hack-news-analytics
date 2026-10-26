@@ -148,6 +148,7 @@ export function CheckNewsScreen() {
           <section className="flex flex-col gap-4" aria-label="Проверить свою новость">
             <h1 className="text-3xl leading-tight font-bold">Проверить свою новость</h1>
             <form
+              noValidate
               className="flex flex-col gap-3 rounded-card bg-card p-5"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -222,7 +223,14 @@ export function CheckNewsScreen() {
               </Button>
             </form>
 
-            {pending ? <CheckProgress /> : null}
+            {pending ? (
+              <div className="flex flex-col gap-3 rounded-card bg-card p-5" aria-live="polite">
+                <p className="text-sm font-medium">
+                  Агент анализирует новость — обычно 30–60 секунд, максимум около 2 минут.
+                </p>
+                <CheckProgress />
+              </div>
+            ) : null}
 
             {requestError ? (
               <div className="rounded-card border-l-4 border-risk bg-card p-5">
