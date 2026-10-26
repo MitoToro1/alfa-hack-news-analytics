@@ -430,6 +430,90 @@ def _ensure_news_in_sources(insight: dict, ctx) -> None:
         impact["type"] = "neutral"
 
 
+def _coerce_section(item):
+    """LLM sometimes returns a section as a plain string: coerce to a Section dict."""
+    if isinstance(item, dict):
+        return item
+    if isinstance(item, str):
+        text = item.strip()
+        return {"text": text, "claim_type": "ai_inference", "citations": []} if text else None
+    if isinstance(item, (int, float)):
+        return {"text": str(item), "claim_type": "ai_inference", "citations": []}
+    return None
+
+
+def _coerce_section_list(val):
+    if val is None:
+        return []
+    if isinstance(val, (dict, str)):
+        val = [val]
+    if not isinstance(val, list):
+        return []
+    return [sec for sec in (_coerce_section(x) for x in val) if sec is not None]
+
+
+def _coerce_interpretation(interp) -> None:
+    if not isinstance(interp, dict):
+        return
+    why = interp.get("why_it_matters")
+    if isinstance(why, list):
+        why = " ".join(str(x) for x in why if x)
+    if isinstance(why, str):
+        interp["why_it_matters"] = {"text": why.strip() or "\u2014", "claim_type": "ai_inference", "citations": []}
+    for key in ("risks", "opportunities", "actions"):
+        if key in interp:
+            interp[key] = _coerce_section_list(interp.get(key))
+
+
+def _as_text(value):
+    """Dict/list from LLM where schema wants a string -> plain text."""
+    if isinstance(value, dict):
+        for key in ("text", "analysis", "summary", "description", "reasoning"):
+            if isinstance(value.get(key), str):
+                return value[key]
+        return " ".join(str(v) for v in value.values() if isinstance(v, str))
+    if isinstance(value, list):
+        return " ".join(_as_text(v) if isinstance(v, (dict, list)) else str(v) for v in value if v)
+    return value
+
+
+_CLIENT_ID_RE = re.compile(r"^SYN_\d+$")
+
+
+def _coerce_string_fields(insight: dict) -> None:
+    """Fields typed as str in the schema that LLM sometimes returns as objects."""
+    bp = insight.get("bank_perspective")
+    if isinstance(bp, dict):
+        for key in ("analysis", "source_title", "source_url"):
+            if isinstance(bp.get(key), (dict, list)):
+                bp[key] = _as_text(bp[key]) or None
+        if bp.get("analysis") is None or bp.get("analysis") == "":
+            insight["bank_perspective"] = None
+    elif isinstance(bp, str):
+        insight["bank_perspective"] = {"analysis": bp} if bp.strip() else None
+    summ = insight.get("ai_summary")
+    if isinstance(summ, dict) and isinstance(summ.get("text"), (dict, list)):
+        summ["text"] = _as_text(summ["text"])
+    elif isinstance(summ, str):
+        insight["ai_summary"] = {"text": summ}
+    rel = insight.get("relevance")
+    if isinstance(rel, dict) and isinstance(rel.get("reasoning"), (dict, list)):
+        rel["reasoning"] = _as_text(rel["reasoning"])
+    ev = insight.get("event")
+    if isinstance(ev, dict):
+        for key in ("title", "summary"):
+            if isinstance(ev.get(key), dict):
+                ev[key] = _as_text(ev[key])
+    # LLM sometimes lists client ids (SYN_N) as news sources - they are not sources
+    sources = insight.get("sources")
+    if isinstance(sources, list):
+        insight["sources"] = [
+            src for src in sources
+            if not (isinstance(src, dict) and isinstance(src.get("id"), str)
+                    and _CLIENT_ID_RE.match(src["id"].strip()))
+        ]
+
+
 def _normalize_insight_payload(payload, ctx) -> dict:
     """Терпимая нормализация сырого JSON интерпретатора до валидации Pydantic."""
     if not isinstance(payload, dict):
@@ -455,6 +539,9 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         out["insight"] = insight
 
     insight = out["insight"]
+    if isinstance(insight, dict):
+        _coerce_interpretation(insight.get("interpretation"))
+        _coerce_string_fields(insight)
 
     # 3. client_context
     if "client_context" not in insight:
@@ -549,8 +636,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     # 7. risks / opportunities / actions: dict -> [Section]
     for key in ["risks", "opportunities", "actions"]:
         val = insight.get(key)
-        if isinstance(val, dict):
-            val = [val]
+        if isinstance(val, (dict, str)) or (isinstance(val, list) and any(isinstance(x, str) for x in val)):
+            val = _coerce_section_list(val)
         if isinstance(val, list):
             normalized_items = []
             for item in val:
@@ -996,6 +1083,7 @@ def _normalize_insight_payload(payload, ctx) -> dict:
             sec["citations"] = []
 
     interp2 = insight.get("interpretation") or {}
+    _coerce_interpretation(interp2)
     if isinstance(interp2.get("why_it_matters"), dict):
         _ensure_text(interp2["why_it_matters"])
     for k in ("risks", "opportunities", "actions"):
@@ -1331,9 +1419,22 @@ class AgentRunner:
         try:
             payload = _normalize_insight_payload(extract_json(text), ctx)
             detail = InsightDetail.model_validate(payload)
-        except Exception as exc:
-            log.debug("RAW LLM OUTPUT (interpret): %s", text)
-            raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
+        except Exception as first_exc:
+            # one retry: LLM JSON shape is non-deterministic
+            log.warning("interpret validation failed, retrying once: %s", first_exc)
+            text, usage = await self.llm.complete(
+                system=PROMPTS["interpret"],
+                user=build_interpret_user_prompt(ctx),
+                model=self.model,
+                purpose="interpret",
+                ctx=ctx,
+            )
+            try:
+                payload = _normalize_insight_payload(extract_json(text), ctx)
+                detail = InsightDetail.model_validate(payload)
+            except Exception as exc:
+                log.debug("RAW LLM OUTPUT (interpret): %s", text)
+                raise AgentError(f"Интерпретатор вернул невалидный JSON: {exc}", ctx) from exc
         ctx.insight = detail
         self._record(ctx, started, f"status={detail.status.value}", llm_usage=usage)
         ctx.state = AgentState.CRITIC
