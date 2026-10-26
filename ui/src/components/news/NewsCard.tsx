@@ -3,6 +3,8 @@ import { ImpactCompact } from "@/components/insight/ImpactCompact";
 import { MatchedBadge } from "@/components/insight/MatchedBadge";
 import { cleanDisplayText } from "@/utils/display-text";
 import { getKinds } from "@/lib/insight-kind";
+import { isLowRelevance } from "@/lib/importance";
+import { Badge } from "@/components/ui/badge";
 import type { InsightCard } from "@/types/insight";
 import { KindLabel } from "./KindLabel";
 
@@ -26,14 +28,23 @@ function formatDate(iso: string): string {
 
 export function NewsCard({ item, clientId, onSelect }: NewsCardProps) {
   const kinds = getKinds(item);
+  const low = isLowRelevance(item.relevance_score);
   const source = [SOURCE_LABELS[item.source_type] ?? item.source_type, formatDate(item.published_at)]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <article className="relative flex h-full flex-col gap-3 rounded-card bg-card p-5 transition-shadow focus-within:ring-2 focus-within:ring-alfa-red/40 hover:shadow-md">
-      {kinds.length > 0 ? (
+    <article
+      data-low-relevance={low || undefined}
+      className={`relative flex h-full flex-col gap-3 rounded-card bg-card p-5 transition-shadow focus-within:ring-2 focus-within:ring-alfa-red/40 hover:shadow-md${low ? " opacity-60 hover:opacity-100" : ""}`}
+    >
+      {kinds.length > 0 || low ? (
         <div className="flex flex-wrap gap-2">
+          {low ? (
+            <Badge variant="outline" className="text-muted-foreground">
+              Низкая релевантность
+            </Badge>
+          ) : null}
           {kinds.map((kind) => (
             <KindLabel key={kind} kind={kind} />
           ))}

@@ -88,7 +88,9 @@ export interface InsightDetail {
     event: {
       event_id: string;
       title: string;
-      source_url: string;
+      source_url: string | null;
+      /** Название издания (для готовых демо-разборов), если известно. */
+      source_name?: string | null;
       source_type: "external_news" | "alfa_analytics";
       published_at: string;
       summary: string;
