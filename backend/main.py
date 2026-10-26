@@ -269,6 +269,10 @@ async def log_requests(request, call_next):
     return response
 
 
+ARBITRARY_TITLE_MAX = 500
+ARBITRARY_BODY_MAX = 20_000  # = BODY_MAX in ui CheckNewsScreen.tsx
+
+
 class ArbitraryRequest(BaseModel):
     client_id: str
     title: str
@@ -424,6 +428,10 @@ async def arbitrary(payload: ArbitraryRequest):
         raise HTTPException(404, f"Unknown client_id: {payload.client_id}. Allowed: {sorted(ALLOWED_CLIENTS)}")
     if not payload.title.strip() or not payload.body.strip():
         raise HTTPException(422, "title and body must be non-empty")
+    if len(payload.title.strip()) > ARBITRARY_TITLE_MAX:
+        raise HTTPException(422, f"Заголовок длиннее {ARBITRARY_TITLE_MAX} символов.")
+    if len(payload.body.strip()) > ARBITRARY_BODY_MAX:
+        raise HTTPException(422, f"Текст длиннее {ARBITRARY_BODY_MAX:,} символов.".replace(",", " "))
 
     runner = _get_runner()
     try:
