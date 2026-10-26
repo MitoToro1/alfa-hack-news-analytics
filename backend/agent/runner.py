@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import copy
 import json
 import logging
 import os
@@ -13,7 +15,7 @@ from typing import Awaitable, Callable
 from agent.json_utils import extract_json
 from agent.llm import LLMClient
 from agent.state import AgentContext, AgentState, TraceStep
-from schemas.insight import InsightDetail
+from schemas.insight import InsightDetail, Section
 from schemas.plan import AgentPlan
 from schemas.rank import RankResult
 from tools.analytics import search_alfa_analytics
@@ -1113,6 +1115,112 @@ def _normalize_insight_payload(payload, ctx) -> dict:
     return out
 
 
+AGENT_INTERNAL_DEADLINE_SEC = float(os.environ.get("AGENT_INTERNAL_DEADLINE_SEC", "135"))
+INTERPRET_RETRY_MIN_SEC = float(os.environ.get("INTERPRET_RETRY_MIN_SEC", "70"))
+FALLBACK_NOTE = "Разбор упрощён: модель не успела вернуть полный ответ. Повторите проверку позже."
+
+
+def _remaining_sec(ctx) -> float:
+    deadline = getattr(ctx, "deadline", None)
+    if deadline is None:
+        return float("inf")
+    return deadline - time.monotonic()
+
+
+def _build_fallback_insight(ctx, reason: str = "") -> "InsightDetail":
+    """Minimal schema-valid partial insight when LLM output is unusable or time ran out."""
+    news = ctx.news
+    profile = ctx.profile
+    published = getattr(news, "published_at", None) or datetime.now(timezone.utc)
+    summary = (getattr(news, "summary", None) or getattr(news, "body", None) or news.title or "")[:500]
+    rank = getattr(ctx, "rank_result", None)
+    if rank is not None:
+        relevance = {
+            "score": float(rank.score),
+            "reasoning": rank.reasoning or "-",
+            "matched_features": list(rank.matched_features or []),
+        }
+    else:
+        relevance = {"score": 0.0, "reasoning": "Оценка релевантности не завершена.", "matched_features": []}
+    sources = [
+        {
+            "id": news.news_id,
+            "type": "news",
+            "title": news.title,
+            "url": _blank_url(getattr(news, "url", None)),
+            "published_at": published.isoformat() if hasattr(published, "isoformat") else None,
+            "snippet": summary[:300],
+        },
+        {
+            "id": "client_context",
+            "type": "client_data",
+            "title": f"Профиль клиента {profile.company_name}",
+        },
+    ]
+    interpretation = {
+        "why_it_matters": {"text": FALLBACK_NOTE, "claim_type": "ai_inference", "citations": []},
+        "risks": [], "opportunities": [], "actions": [],
+    }
+    partial = getattr(ctx, "last_interpret_payload", None)
+    if isinstance(partial, dict):
+        ins = partial.get("insight") if isinstance(partial.get("insight"), dict) else partial
+        raw = ins.get("interpretation") if isinstance(ins, dict) else None
+        if isinstance(raw, dict):
+            try:
+                raw = json.loads(json.dumps(raw, default=str))
+                _coerce_interpretation(raw)
+                for key in ("risks", "opportunities", "actions"):
+                    good = []
+                    for sec in raw.get(key) or []:
+                        try:
+                            good.append(Section.model_validate(
+                                {"text": sec.get("text"), "claim_type": "ai_inference", "citations": []}
+                            ).model_dump())
+                        except Exception:
+                            continue
+                    interpretation[key] = good
+                why = raw.get("why_it_matters")
+                if isinstance(why, dict) and isinstance(why.get("text"), str) and why["text"].strip():
+                    interpretation["why_it_matters"]["text"] = why["text"].strip()
+            except Exception:
+                pass
+    warnings = [FALLBACK_NOTE]
+    if reason:
+        warnings.append(f"fallback: {reason[:200]}")
+    payload = {
+        "status": "partial",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "warnings": warnings,
+        "insight": {
+            "insight_id": f"ins_{ctx.client_id}_{ctx.news_id}",
+            "client_context": {
+                "client_id": profile.client_id,
+                "company_name": profile.company_name,
+                "industry": profile.industry,
+                "products": list(profile.products or []),
+            },
+            "event": {
+                "event_id": news.news_id,
+                "title": news.title,
+                "source_url": _blank_url(getattr(news, "url", None)),
+                "source_type": "external_news",
+                "published_at": published.isoformat() if hasattr(published, "isoformat") else published,
+                "summary": summary or news.title,
+                "key_facts": [],
+            },
+            "relevance": relevance,
+            "interpretation": interpretation,
+            "impact": {"amount_rub": None, "type": "neutral", "needs_data": True,
+                       "data_required_hint": "Расчёт эффекта не выполнен: упрощённый разбор."},
+            "impact_chain": [],
+            "bank_perspective": None,
+            "ai_summary": {"text": FALLBACK_NOTE, "model": "fallback", "disclaimer": "Упрощённый разбор без полного ответа модели."},
+            "sources": sources,
+        },
+    }
+    return InsightDetail.model_validate(payload)
+
+
 class AgentError(Exception):
     def __init__(self, message: str, ctx: AgentContext | None = None):
         super().__init__(message)
@@ -1301,7 +1409,9 @@ class AgentRunner:
 
     async def run(self, client_id: str, news_id: str) -> InsightDetail:
         ctx = AgentContext(client_id=client_id, news_id=news_id)
+        ctx.deadline = time.monotonic() + AGENT_INTERNAL_DEADLINE_SEC
         self.last_ctx = ctx
+        soft_states = (AgentState.RANK, AgentState.INTERPRET, AgentState.CRITIC)
         try:
             _verbose = os.environ.get("LLM_VERBOSE", "0") == "1"
             while ctx.state not in (AgentState.DONE, AgentState.FAILED):
@@ -1310,11 +1420,24 @@ class AgentRunner:
                     raise AgentError(f"Нет обработчика для состояния {ctx.state}", ctx)
                 if _verbose:
                     print(f"[RUNNER] -> {ctx.state.value} client={ctx.client_id} news={ctx.news_id}", file=sys.stderr)
-                    _t = time.time()
-                    await handler(ctx)
-                    print(f"[RUNNER] <- {ctx.state.value} ({time.time() - _t:.2f}s)", file=sys.stderr)
+                _t = time.time()
+                if ctx.state in soft_states and ctx.news is not None and ctx.profile is not None:
+                    current = ctx.state
+                    try:
+                        await asyncio.wait_for(handler(ctx), timeout=max(_remaining_sec(ctx), 0.01))
+                    except Exception as exc:  # noqa: BLE001 - incl. TimeoutError / AgentError
+                        reason = "internal deadline" if isinstance(exc, asyncio.TimeoutError) else str(exc)
+                        log.warning("soft-fail at %s: %s", current.value, reason)
+                        if current in (AgentState.CRITIC, AgentState.INTERPRET) and ctx.insight is not None:
+                            ctx.warnings.append(f"{current.value} skipped, previous insight kept: {reason[:200]}")
+                        else:
+                            ctx.insight = _build_fallback_insight(ctx, f"{current.value}: {reason}")
+                            ctx.warnings.append(FALLBACK_NOTE)
+                        ctx.state = AgentState.DONE
                 else:
                     await handler(ctx)
+                if _verbose:
+                    print(f"[RUNNER] <- {ctx.state.value} ({time.time() - _t:.2f}s)", file=sys.stderr)
         except AgentError:
             raise
         except Exception as exc:
@@ -1324,6 +1447,9 @@ class AgentRunner:
             raise AgentError(f"Agent failed at {failed.value}: {exc}", ctx) from exc
 
         if ctx.state == AgentState.FAILED:
+            if ctx.news is not None and ctx.profile is not None:
+                ctx.insight = _build_fallback_insight(ctx, "agent failed")
+                return ctx.insight
             raise AgentError("Agent failed", ctx)
         if ctx.insight is None:
             raise AgentError("Agent finished without insight", ctx)
@@ -1418,18 +1544,27 @@ class AgentRunner:
             purpose="interpret",
             ctx=ctx,
         )
+        payload = None
         try:
-            payload = _normalize_insight_payload(extract_json(text), ctx)
+            raw_json = extract_json(text)
+            ctx.last_interpret_payload = copy.deepcopy(raw_json)
+            payload = _normalize_insight_payload(raw_json, ctx)
             detail = InsightDetail.model_validate(payload)
         except Exception as first_exc:
-            # one retry: LLM JSON shape is non-deterministic
+            # one retry only if enough time budget remains; otherwise fallback upstream
+            remaining = _remaining_sec(ctx)
+            if remaining <= INTERPRET_RETRY_MIN_SEC:
+                raise AgentError(f"interpret invalid, no time for retry ({remaining:.0f}s): {first_exc}", ctx) from first_exc
             log.warning("interpret validation failed, retrying once: %s", first_exc)
-            text, usage = await self.llm.complete(
-                system=PROMPTS["interpret"],
-                user=build_interpret_user_prompt(ctx),
-                model=self.model,
-                purpose="interpret",
-                ctx=ctx,
+            text, usage = await asyncio.wait_for(
+                self.llm.complete(
+                    system=PROMPTS["interpret"],
+                    user=build_interpret_user_prompt(ctx),
+                    model=self.model,
+                    purpose="interpret",
+                    ctx=ctx,
+                ),
+                timeout=max(remaining - 5, 1),
             )
             try:
                 payload = _normalize_insight_payload(extract_json(text), ctx)
@@ -1472,6 +1607,8 @@ class AgentRunner:
             return
 
         current = ctx.retries.get("critic", 0)
+        if ctx.insight is not None and _remaining_sec(ctx) <= INTERPRET_RETRY_MIN_SEC:
+            current = self.max_retries  # no time for another interpret round
         if current >= self.max_retries:
             ctx.warnings.extend(warns)
             # Soft fail: если инсайт уже валиден — отдаём его, а не падаем.
