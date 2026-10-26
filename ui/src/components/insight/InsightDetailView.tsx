@@ -9,6 +9,7 @@ import { ClientBasisBlock } from "./ClientBasisBlock";
 import { ImpactBlock } from "./ImpactBlock";
 import { ImpactChain } from "./ImpactChain";
 import { InsightHeader } from "./InsightHeader";
+import { CopyInsightButton } from "./CopyInsightButton";
 import { InsightSection } from "./InsightSection";
 import { InsightSources } from "./InsightSources";
 import { clientPublicLabel } from "@/utils/client-label";
@@ -87,6 +88,9 @@ export function InsightDetailView({ detail, feedbackId, agentSteps }: InsightDet
         <ImpactBlock impact={insight.impact} />
         <ClientBasisBlock client={client} />
         <ActionsBlock actions={interpretation.actions} sources={sources} />
+        <div className="px-1">
+          <CopyInsightButton detail={detail} />
+        </div>
         <FeedbackButtons
           surface="page"
           className="px-1"
