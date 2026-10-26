@@ -97,3 +97,21 @@ def test_interpret_retries_once_on_bad_shape():
     runner = AgentRunner(llm=FlakyLLM())
     detail = asyncio.run(runner.run(client_id="SYN_1", news_id="news_001"))
     assert detail is not None and FlakyLLM.calls == 1
+
+
+def test_client_profile_source_type_is_client_data():
+    ctx, published = _ctx()
+    payload = {
+        "status": "ok",
+        "insight": {
+            "event": {"event_id": "user_x", "title": "Fresh news", "source_type": "external_news",
+                      "published_at": published.isoformat(), "summary": "Summary", "key_facts": []},
+            "relevance": {"score": 0.5, "reasoning": "r", "matched_features": []},
+            "interpretation": {"why_it_matters": "w", "risks": [], "opportunities": [], "actions": []},
+            "ai_summary": {"text": "s", "model": "m", "disclaimer": "d"},
+            "sources": [{"id": "prof_1", "type": "client_profile", "title": "Profile"}],
+        },
+    }
+    detail = InsightDetail.model_validate(_normalize_insight_payload(payload, ctx))
+    types = {s.id: s.type for s in detail.insight.sources}
+    assert types["prof_1"] == "client_data"

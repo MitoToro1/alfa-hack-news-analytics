@@ -724,6 +724,8 @@ def _normalize_insight_payload(payload, ctx) -> dict:
         st = s.get("type")
         if st == "fact":
             s["type"] = "news"
+        elif st in ("client_profile", "client_context", "internal_profile", "internal_data", "profile"):
+            s["type"] = "client_data"
         elif st not in ("news", "bank_analytics", "client_data"):
             s["type"] = "news"
         s.setdefault("title", "Источник")
