@@ -4,18 +4,22 @@ import type { InsightDetail } from "@/types/insight";
 type BankPerspective = InsightDetail["insight"]["bank_perspective"];
 
 /**
- * Позиция Альфа-Банка (синий блок). Если бэк прислал null — серый блок
- * «Позиции банка по этой новости нет»: это не ошибка.
+ * Позиция Альфа-Банка (синий блок). Если бэк прислал null — серый блок:
+ * старая фраза, либо пояснение, если ниже есть пункты «Банк».
  */
 export function BankPerspectiveBlock({
   bankPerspective,
+  hasBankItems = false,
 }: {
   bankPerspective: BankPerspective | undefined;
+  hasBankItems?: boolean;
 }) {
   if (!bankPerspective) {
     return (
       <section className="rounded-card border border-border bg-muted px-5 py-4 text-sm text-muted-foreground">
-        Позиции банка по этой новости нет
+        {hasBankItems
+          ? "Отдельной позиции банка нет, ниже — выводы с опорой на материалы ЦМИ"
+          : "Позиции банка по этой новости нет"}
       </section>
     );
   }

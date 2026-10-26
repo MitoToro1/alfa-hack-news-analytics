@@ -33,6 +33,12 @@ export function InsightDetailView({ detail, feedbackId, agentSteps }: InsightDet
   const { event, relevance, interpretation, client_context: client } = insight;
   const sources = insight.sources ?? [];
   const warnings = detail.warnings ?? [];
+  const hasBankItems = [
+    interpretation.why_it_matters,
+    ...interpretation.risks,
+    ...interpretation.opportunities,
+    ...interpretation.actions,
+  ].some((item) => item?.claim_type === "bank_analytics");
 
   return (
     <div className="grid items-start gap-3 @3xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -58,7 +64,10 @@ export function InsightDetailView({ detail, feedbackId, agentSteps }: InsightDet
           ) : null}
         </InsightSection>
 
-        <BankPerspectiveBlock bankPerspective={insight.bank_perspective} />
+        <BankPerspectiveBlock
+          bankPerspective={insight.bank_perspective}
+          hasBankItems={hasBankItems}
+        />
 
         <AiSummaryBlock aiSummary={insight.ai_summary} />
 
