@@ -461,6 +461,8 @@ async def arbitrary(payload: ArbitraryRequest):
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
+        if isinstance(exc, BudgetExceeded) or isinstance(exc.__cause__, BudgetExceeded):
+            raise HTTPException(429, "Дневной лимит проверок исчерпан. Попробуйте завтра.")
         log.exception("Unhandled error in arbitrary")
         raise HTTPException(500, f"Agent error: {exc}")
 
