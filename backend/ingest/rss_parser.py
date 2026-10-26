@@ -24,15 +24,17 @@ FEEDS = (
     {"source": "ТАСС", "url": "https://tass.ru/rss/v2.xml"},
 )
 
+# Шаблоны ищутся с начала слова, чтобы не ловить «поставки», «Курская», «млрд рублей».
 TOPIC_RULES = (
-    ("ставка", ("ставк", "ключев", "дкп", "фондирован")),
-    ("курс", ("рубл", "валют", "курс", "юан")),
-    ("нефть", ("нефт", "brent", "баррел")),
-    ("золото", ("золот",)),
-    ("санкции", ("санкц",)),
-    ("налоги", ("налог", "минфин")),
-    ("инфляция", ("инфляц",)),
+    ("ставка", (r"\bставк", r"\bдкп\b", r"\bфондирован")),
+    ("курс", (r"\bрубл(ь|я|ю|ем|е)\b", r"\bвалют", r"\bкурс(а|у|ом|е|ы|ов)?\b", r"\bюан")),
+    ("нефть", (r"\bнефт", r"\bbrent\b", r"\bбаррел")),
+    ("золото", (r"\bзолот",)),
+    ("санкции", (r"\bсанкц",)),
+    ("налоги", (r"\bналог", r"\bминфин")),
+    ("инфляция", (r"\bинфляц",)),
 )
+TOPIC_PATTERNS = tuple((name, re.compile("|".join(stems))) for name, stems in TOPIC_RULES)
 
 FEED_TIMEOUT_SEC = 10
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "data" / "rss" / "latest.json"
@@ -49,7 +51,7 @@ def strip_html(value: str) -> str:
 
 def classify(title: str, body: str) -> tuple[list[str], bool]:
     folded = f"{title} {body}".lower().replace("ё", "е")
-    topics = [name for name, stems in TOPIC_RULES if any(stem in folded for stem in stems)]
+    topics = [name for name, pattern in TOPIC_PATTERNS if pattern.search(folded)]
     if not topics:
         return ["прочее"], False
     return topics, True

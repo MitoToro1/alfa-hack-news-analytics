@@ -82,5 +82,16 @@ def test_topic_classification():
         assert is_relevant is relevant
 
 
+def test_topic_no_substring_false_positives():
+    for text in (
+        "Поставки мебели из КНР ограничат",
+        "В Курской области приняли закон",
+        "Город выделит 782 млрд рублей на парки",
+        "Конкурс ресурсов для школ",
+    ):
+        topics, is_relevant = classify(text, "")
+        assert topics == ["прочее"] and is_relevant is False, text
+
+
 def test_strip_html_unescapes_entities():
     assert strip_html("<p>ставка &amp; курс</p>") == "ставка & курс"
