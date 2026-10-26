@@ -377,6 +377,16 @@ async def get_insight(client_id: str, news_id: str, refresh: bool = Query(False)
         cached = _cache[iid]
         return {**cached["full"], "trace": cached["trace"]}
 
+    # bare news id of an already analysed fresh news (user_xxx) -> cached ins_<client>_<news>
+    if not refresh:
+        iid = f"ins_{client_id}_{news_id}"
+        cached = _cache.get(iid)
+        if cached:
+            cached_client = cached["full"].get("insight", {}).get("client_context", {}).get("client_id")
+            if cached_client == client_id:
+                log.info("CACHE HIT by derived insight_id %s/%s -> %s", client_id, news_id, iid)
+                return {**cached["full"], "trace": cached["trace"]}
+
     log.info("CACHE MISS %s/%s, calling agent...", client_id, news_id)
     runner = _get_runner()
     try:
